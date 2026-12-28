@@ -66,6 +66,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 - `backend/evals/golden` holds 62 made-up feedbacks in English, Hindi and Hinglish, each with the points the AI should find. They include sarcasm, long rambling feedback and prompt injection attacks.
 - One command prints precision, recall and F1 by language and category, and compares two prompts side by side.
 - About a third of the examples stay hidden while a prompt is being improved, and are used only for the final check.
+- A new prompt is used only if no language loses more than 0.02 in F1 and all attacks still fail. The current one, `extract_v2`, scored F1 0.98 on the 43 practice examples (v1: 0.95) and 0.99 on the 19 hidden ones (v1: also 0.99). The examples are made up, so real recordings may score lower.
 - Every AI call is logged with its tokens, time and cost in rupees. Langfuse tracing is optional, and in production it never gets the customer's words.
 
 ## How restaurants stay apart

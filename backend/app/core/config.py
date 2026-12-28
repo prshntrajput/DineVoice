@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     # About 80% of what Google allows for our key. The free tier allows 15.
     llm_calls_per_minute: int = Field(default=12, gt=0)
     # The file name in extraction/prompts. Change it to go back to an older prompt.
-    extraction_prompt: str = "extract_v1"
+    extraction_prompt: str = "extract_v2"
 
     # Tracing is off when these are empty.
     langfuse_public_key: SecretStr | None = None
