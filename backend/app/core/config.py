@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # No default value = required. The app must not start without these.
     database_url: PostgresDsn = Field(repr=False)
     redis_url: RedisDsn = Field(repr=False)
+    # Owner of the tables, only for migrations. The API and the worker must never get it.
+    migration_database_url: PostgresDsn | None = Field(default=None, repr=False)
     sarvam_api_key: SecretStr = Field(min_length=1)
     gemini_api_key: SecretStr = Field(min_length=1)
 

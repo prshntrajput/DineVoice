@@ -42,9 +42,15 @@ This project is in progress.
 
 All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is easy to replace.
 
+## How restaurants stay apart
+
+- Every transaction first says which restaurant it works for. Postgres Row Level Security then hides the rows of all other restaurants, so a forgotten filter shows nothing instead of someone else's data.
+- The app logs in as a database user that can't change tables or turn this protection off.
+- Two-column foreign keys stop a feedback from pointing to another restaurant's tablet.
+
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, PostgreSQL, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 
@@ -52,10 +58,11 @@ You need [uv](https://docs.astral.sh/uv/), FFmpeg, Docker, a [Sarvam](https://ww
 
 ```bash
 cp .env.example backend/.env      # then put your two API keys in backend/.env
-docker compose -f infra/docker-compose.yml up -d
+docker compose -f infra/docker-compose.yml up -d --wait
 
 cd backend
 uv sync
+uv run alembic upgrade head      # makes the tables
 uv run fastapi dev app/main.py    # http://127.0.0.1:8000/api/v1/health/live
 ```
 
@@ -72,7 +79,7 @@ uv run python -m app.modules.extraction.cli clip.m4a
 uv run python -m app.modules.extraction.cli --text "Dal अच्छी थी but service slow थी"
 ```
 
-Run the checks. The tests use fake Sarvam and Gemini servers, so they are free:
+Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database tests need Docker running, and use their own database:
 
 ```bash
 uv run ruff check . && uv run mypy app && uv run pytest
