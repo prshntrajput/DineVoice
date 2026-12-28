@@ -1,24 +1,16 @@
-"""Processes one feedback: audio to text, text to observations.
-
-Every step opens its own short transaction. While we wait for Sarvam or the LLM, no database
-connection is held. If not, a few slow calls would block the whole app.
-"""
+"""Takes one job, sends it through the graph, and decides what happens after an error."""
 
 import asyncio
 import logging
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import BadAudio, PermanentProviderError, TemporaryProviderError
-from app.modules.extraction.service import ExtractionService
-from app.modules.pipeline import claims, repository
+from app.modules.pipeline import claims
 from app.modules.pipeline.claims import Claim, LostLock
-from app.modules.restaurants.service import get_menu_words
-from app.modules.transcription.service import TranscriptionService
-from app.modules.usage.meter import UsageMeter, UsageTable
+from app.modules.pipeline.graph import MAX_STEPS, build_graph
+from app.modules.pipeline.nodes import PipelineNodes
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
 
 logger = logging.getLogger(__name__)
@@ -38,10 +30,7 @@ class FeedbackPipeline:
         job_seconds: float = JOB_SECONDS,
     ) -> None:
         self._database = database
-        self._storage = storage
-        self._stt = stt
-        self._llm = llm
-        self._settings = settings
+        self._graph = build_graph(PipelineNodes(database, storage, stt, llm, settings))
         self._job_seconds = job_seconds
 
     async def process(self, restaurant_id: UUID, feedback_id: UUID) -> None:
@@ -78,41 +67,5 @@ class FeedbackPipeline:
         return f"{status} code={code}"
 
     async def _run(self, job: Claim) -> str:
-        usage = UsageMeter(UsageTable(self._database, job.restaurant_id, job.feedback_id))
-
-        async with self._database.for_restaurant(job.restaurant_id) as session:
-            transcript = await repository.load_transcript(session, job)
-        if transcript is None:  # if an earlier attempt already saved it, we don't pay again
-            transcript = await self._transcribe(job, usage)
-
-        prompt = self._settings.extraction_prompt
-        result = await ExtractionService(self._llm, prompt, usage).extract(transcript)
-
-        async with self._database.for_restaurant(job.restaurant_id) as session:
-            if result.analysis is None:
-                await claims.finish(session, job, "needs_review", error_code="bad_ai_answer")
-                return "needs_review"
-            await repository.save_observations(session, job, result.analysis, prompt)
-        return "done"
-
-    async def _transcribe(self, job: Claim, usage: UsageMeter) -> str:
-        if job.audio_key is None:
-            raise PermanentProviderError("audio_missing")
-        audio = await self._storage.load(job.audio_key)
-        menu_words = await get_menu_words(self._database, job.restaurant_id)
-        service = TranscriptionService(
-            self._stt,
-            max_recording_seconds=self._settings.max_recording_seconds,
-            max_part_seconds=self._settings.max_audio_part_seconds,
-            usage=usage,
-        )
-        with TemporaryDirectory(prefix="dinevoice-job-") as folder:
-            recording = Path(folder) / "recording"
-            await asyncio.to_thread(recording.write_bytes, audio)
-            heard = await service.transcribe(recording, menu_words)
-
-        async with self._database.for_restaurant(job.restaurant_id) as session:
-            await repository.save_transcript(
-                session, job, heard, self._stt.provider, self._stt.model
-            )
-        return heard.transcript.text
+        end = await self._graph.ainvoke({"job": job}, {"recursion_limit": MAX_STEPS})
+        return str(end["outcome"])

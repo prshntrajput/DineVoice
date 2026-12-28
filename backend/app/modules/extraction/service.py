@@ -31,14 +31,16 @@ class ExtractionService:
         self._rules = (PROMPTS_DIR / f"{prompt_version}.md").read_text(encoding="utf-8")
 
     async def extract(self, transcript: str) -> ExtractionResult:
-        """Ask the LLM, check the answer, and ask again with the exact problem if it is wrong."""
+        """Ask the LLM, check the answer, and ask again with the exact problem if it is wrong.
+
+        For the evals and the command line. The worker does the same steps in its graph.
+        """
         problems: list[str] = []
         input_tokens = 0
         output_tokens = 0
 
         for tries in range(1, MAX_TRIES + 1):
-            message = build_message(transcript, problems)
-            answer = await self._ask(message)
+            answer = await self.ask_once(transcript, problems)
             input_tokens += answer.input_tokens
             output_tokens += answer.output_tokens
 
@@ -48,7 +50,9 @@ class ExtractionService:
 
         return ExtractionResult(None, problems, MAX_TRIES, input_tokens, output_tokens)
 
-    async def _ask(self, message: str) -> LlmAnswer[FeedbackAnalysis]:
+    async def ask_once(self, transcript: str, problems: list[str]) -> LlmAnswer[FeedbackAnalysis]:
+        """One question to the LLM. `problems` says what was wrong with its last answer."""
+        message = build_message(transcript, problems)
         async with self._usage.measure(
             "extraction", self._llm.provider, self._llm.model, self._prompt_version
         ) as call:

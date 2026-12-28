@@ -35,6 +35,25 @@ This project is in progress.
 4. The audio goes to S3 storage, then one row goes to Postgres. If storage is down, the tablet gets a clear "try again".
 5. The tablet makes one ID for each recording. If the Wi-Fi drops and it sends again, even 20 times at once, there is still only one feedback.
 
+## The way of one feedback
+
+The worker's steps are a LangGraph graph. It is a workflow and not an agent: code decides the next step, never the LLM.
+
+```mermaid
+flowchart TD
+    start([feedback]) --> load
+    load -->|nothing saved yet| transcribe
+    load -->|transcript is saved| extract
+    load -->|points are saved| close
+    transcribe --> extract
+    extract --> validate
+    validate -->|good| save
+    validate -->|wrong: ask again and show the mistake| extract
+    validate -->|wrong 3 times| flag[flag for a manager]
+```
+
+`load` looks at what is already in the database, so after a crash the next attempt continues where the last one stopped.
+
 ## How the worker stays correct
 
 - The customer gets an answer in a moment. Speech to text and the LLM run later, in a worker that takes jobs from Redis.
@@ -80,7 +99,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 

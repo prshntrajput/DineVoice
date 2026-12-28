@@ -18,7 +18,9 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import PermanentProviderError, TemporaryProviderError
 from app.modules.extraction.schemas import FeedbackAnalysis, Observation
+from app.modules.extraction.service import ExtractionService
 from app.modules.pipeline.service import FeedbackPipeline
+from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import LlmAnswer, Transcript
 from app.providers.s3_storage import S3Storage
 from app.tables import AiUsage, Feedback, ObservationRow, TranscriptRow
@@ -78,11 +80,13 @@ class FakeLlm:
     error: BaseException | None = None
     during: Step | None = None
     calls: int = 0
+    questions: list[tuple[str, str]] = field(default_factory=list)
 
     async def ask[Shape: BaseModel](
         self, rules: str, data: str, shape: type[Shape]
     ) -> LlmAnswer[Shape]:
         self.calls += 1
+        self.questions.append((rules, data))
         if self.during:
             await self.during()
         if self.error:
@@ -208,11 +212,20 @@ async def test_a_job_with_the_wrong_restaurant_does_nothing(kitchen: Kitchen) ->
 
 
 async def test_a_worker_dies_after_the_transcript(kitchen: Kitchen) -> None:
-    kitchen.llm.error = asyncio.CancelledError()  # like a killed worker: no code of ours runs
-    with pytest.raises(asyncio.CancelledError):
-        await kitchen.process()
+    llm_was_asked = asyncio.Event()
 
-    kitchen.llm.error = None
+    async def hang() -> None:
+        llm_was_asked.set()
+        await asyncio.sleep(60)
+
+    kitchen.llm.during = hang
+    worker = asyncio.create_task(kitchen.process())
+    await llm_was_asked.wait()
+    worker.cancel()  # the worker stops here, and no code of ours cleans up
+    with pytest.raises(asyncio.CancelledError):
+        await worker
+
+    kitchen.llm.during = None
     await kitchen.process()
     assert (await kitchen.feedback()).status == "processing"  # the lock still holds
 
@@ -333,6 +346,19 @@ async def test_three_bad_answers_go_to_a_person(kitchen: Kitchen) -> None:
     assert await kitchen.points() == []
     async with kitchen.owner.connect() as connection:
         assert await connection.scalar(select(TranscriptRow.text)) == WORDS
+
+
+async def test_the_worker_asks_the_ai_the_same_as_the_evals(kitchen: Kitchen) -> None:
+    """If not, our scores would measure something that no customer ever gets."""
+    kitchen.llm.answer = INVENTED
+    await kitchen.process()
+
+    llm_in_evals = FakeLlm(answer=INVENTED)
+    service = ExtractionService(llm_in_evals, Settings().extraction_prompt, UsageMeter(UsageList()))
+    result = await service.extract(WORDS)
+
+    assert kitchen.llm.questions == llm_in_evals.questions
+    assert len(kitchen.llm.questions) == result.tries == 3
 
 
 async def test_feedback_without_any_point_is_done(kitchen: Kitchen) -> None:

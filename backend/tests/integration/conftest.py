@@ -24,8 +24,9 @@ from app.core.db import Database, create_engine
 from app.core.queue import QUEUE_NAME
 from app.main import app
 from app.providers.s3_storage import create_s3_client
+from tests.conftest import SLOT
 
-TEST_DATABASE = "dinevoice_test"
+TEST_DATABASE = f"dinevoice_test_{SLOT}"
 SERVER = "localhost:5432"
 OWNER_URL = f"postgresql+asyncpg://dinevoice_owner:dev@{SERVER}/{TEST_DATABASE}"
 APP_URL = f"postgresql+asyncpg://app_user:dev@{SERVER}/{TEST_DATABASE}"

@@ -97,9 +97,8 @@ async def finish(
     session: AsyncSession,
     job: Claim,
     status: str,
-    *,
     error_code: str | None = None,
-    summary: str | None = None,
+    **other_values: object,
 ) -> None:
     """The work on this feedback ends here, and the lock is free again."""
     await update_if_mine(
@@ -107,9 +106,9 @@ async def finish(
         job,
         status=status,
         error_code=error_code,
-        summary=summary,
         lock_token=None,
         locked_until=None,
+        **other_values,
     )
 
 
