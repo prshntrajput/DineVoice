@@ -17,11 +17,13 @@ from app.core.errors import (
     BadInput,
     Conflict,
     FileTooBig,
+    NotAllowed,
     NotAudio,
     NotFound,
     NotLoggedIn,
     NotPaired,
     TemporaryProviderError,
+    TooManyRequests,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,11 +32,13 @@ logger = logging.getLogger(__name__)
 ANSWERS: dict[type[AppError], tuple[int, str]] = {
     NotPaired: (401, "This tablet is not connected to a restaurant."),
     NotLoggedIn: (401, "Please log in."),
+    NotAllowed: (403, "You are not allowed to do this."),
     NotFound: (404, "We can't find this."),
     Conflict: (409, "Someone else was faster. Please load it again."),
     FileTooBig: (413, "The recording is too big."),
     NotAudio: (415, "This is not an audio file we can use."),
     BadInput: (422, "The request is not complete or has a wrong value."),
+    TooManyRequests: (429, "Please wait a little."),
     TemporaryProviderError: (503, "Please try again in a moment."),
 }
 
@@ -71,7 +75,10 @@ async def add_request_id(
 async def on_app_error(request: Request, error: Exception) -> JSONResponse:
     for error_class, (status, message) in ANSWERS.items():
         if isinstance(error, error_class):
-            return error_answer(request, status, error.code, message)
+            answer = error_answer(request, status, error.code, message)
+            if isinstance(error, TooManyRequests):
+                answer.headers["Retry-After"] = str(error.retry_after)
+            return answer
     raise error  # nobody planned for this one, so it is a 500
 
 

@@ -102,7 +102,7 @@ async def test_a_tablet_of_another_restaurant_is_refused(
 
 async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) -> None:
     """Fails when someone adds a table later and forgets Row Level Security."""
-    known_before_login = {"devices", "users"}
+    known_before_login = {"devices"}
     async with owner.connect() as connection:
         open_tables = await connection.scalars(
             text(
@@ -123,6 +123,7 @@ async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) ->
         "UPDATE ai_usage SET cost_inr = 0",
         "INSERT INTO devices (restaurant_id, name) VALUES (gen_random_uuid(), 'x')",
         "UPDATE users SET role = 'owner'",
+        "UPDATE users SET restaurant_id = gen_random_uuid()",
         "UPDATE sessions SET expires_at = now() + interval '1 year'",
     ],
 )

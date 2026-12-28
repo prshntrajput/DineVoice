@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # The file name in extraction/prompts. Change it to go back to an older prompt.
     extraction_prompt: str = "extract_v2"
 
+    # The address of our web app, as the browser shows it. Changes from other sites are refused.
+    web_origin: str = "http://localhost:3000"
+
     # Tracing is off when these are empty.
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None

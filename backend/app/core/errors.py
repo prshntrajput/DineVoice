@@ -18,6 +18,18 @@ class NotLoggedIn(AppError):
     """No login, an old one, or a user who was switched off."""
 
 
+class NotAllowed(AppError):
+    """We know who is asking, but they may not do this."""
+
+
+class TooManyRequests(AppError):
+    """More requests than we allow in this time."""
+
+    def __init__(self, code: str, retry_after: int) -> None:
+        super().__init__(code)
+        self.retry_after = retry_after
+
+
 class NotFound(AppError):
     """It does not exist, or it belongs to another restaurant. We never say which one."""
 

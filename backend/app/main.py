@@ -3,13 +3,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from pydantic import BaseModel
 
 from app.core.api import set_up_api
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
 from app.core.queue import RedisJobQueue, create_broker
+from app.core.rate_limit import RateLimiter
+from app.dependencies import check_origin
+from app.modules.auth.passwords import Passwords
+from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
 from app.modules.devices.service import DeviceService
 from app.modules.feedback.review import ReviewService
@@ -33,17 +37,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.devices = DeviceService(database)
     broker = create_broker(settings)
     jobs = RedisJobQueue(broker)
-    app.state.auth = AuthService(database)
+    limiter = RateLimiter(settings.redis_url)
+    app.state.auth = AuthService(database, limiter, Passwords())
     app.state.feedback = FeedbackService(database, storage, jobs)
     app.state.reviews = ReviewService(database, jobs)
     yield
+    await limiter.close()
     await broker.shutdown()
     await engine.dispose()
 
 
 app = FastAPI(title="DineVoice API", lifespan=lifespan)
 set_up_api(app)
-api = APIRouter(prefix="/api/v1")
+# The check is here and not at each route, so a new route can't forget it.
+api = APIRouter(prefix="/api/v1", dependencies=[Depends(check_origin)])
 
 
 @api.get("/health/live")
@@ -52,5 +59,6 @@ async def live() -> HealthStatus:
     return HealthStatus(status="ok")
 
 
+api.include_router(auth_router)
 api.include_router(feedback_router)
 app.include_router(api)

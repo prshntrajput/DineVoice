@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import BACKEND_DIR, Settings
 from app.core.db import Database, create_engine
-from app.core.queue import QUEUE_NAME
 from app.main import app
 from app.providers.s3_storage import create_s3_client
 from tests.conftest import SLOT
@@ -100,9 +99,9 @@ def bucket() -> Any:
 
 @pytest.fixture
 async def redis() -> AsyncIterator[Redis]:
-    """An empty job queue."""
+    """An empty Redis: no jobs, and nobody has used up a limit."""
     client = Redis.from_url(str(Settings().redis_url))
-    await client.delete(QUEUE_NAME)
+    await client.flushdb()
     yield client
     await client.aclose()
 
@@ -116,7 +115,7 @@ async def api(
     transport = httpx.ASGITransport(app, raise_app_exceptions=False)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as client,
+        httpx.AsyncClient(transport=transport, base_url="https://test/api/v1") as client,
     ):
         yield client
 

@@ -16,6 +16,12 @@ async def get_menu_words(database: Database, restaurant_id: UUID) -> list[str]:
     return words or []
 
 
+async def get_name(database: Database, restaurant_id: UUID) -> str:
+    async with database.for_restaurant(restaurant_id) as session:
+        name = await session.scalar(select(Restaurant.name).where(Restaurant.id == restaurant_id))
+    return name or ""
+
+
 async def find_or_add_restaurant(
     connection: AsyncConnection, name: str, menu: list[str] | None = None
 ) -> UUID:

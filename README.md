@@ -25,6 +25,7 @@ This project is in progress.
 - [x] Worker that processes each recording in the background
 - [x] Finding and repeating lost jobs
 - [x] Review API for feedback the AI could not read
+- [x] Login for owners and managers
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
 
@@ -107,6 +108,14 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 - The app logs in as a database user that can't change tables or turn this protection off.
 - Two-column foreign keys stop a feedback from pointing to another restaurant's tablet.
 
+## Login
+
+- Passwords are saved as Argon2id hashes. The cookie holds a random token, and the database holds only its hash.
+- After 5 wrong tries in a minute, or 20 in an hour, the account has to wait. The counters are in Redis, so all servers share them. If Redis is down, nobody can log in, because then nobody would count the guesses.
+- A wrong email and a wrong password give the same answer after the same slow check. So nobody can find out who has an account.
+- A new password ends all other logins at once.
+- The API refuses changes that come from another website, by checking the `Origin` header on every route.
+
 ## Tech
 
 Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
@@ -140,13 +149,16 @@ curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HE
   -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
 ```
 
-Correct a feedback that is marked `needs_review`. There is no login page yet, so a small command makes a user who is already logged in:
+Correct a feedback that is marked `needs_review`. First make a user and log in. There is no login page yet:
 
 ```bash
-uv run python -m app.modules.auth.cli "Test Cafe" manager@example.com
+uv run python -m app.modules.auth.cli "Test Cafe" owner@example.com
 
-curl -X PUT http://127.0.0.1:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
-  -b "dinevoice_session=PUT_THE_TOKEN_HERE" -H "content-type: application/json" \
+curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
+  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
+
+curl -X PUT http://localhost:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
+  -b cookies.txt -H "content-type: application/json" \
   -d '{"summary": "Cold coffee", "observations": [{"category": "drink_quality", "aspect": "coffee",
        "sentiment": "negative", "observation": "The coffee was cold.", "evidence": "coffee ठंडी थी"}]}'
 ```

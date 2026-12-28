@@ -11,10 +11,10 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
+from app.core.cookies import DEVICE_COOKIE, SESSION_COOKIE
 from app.core.db import Database
 from app.core.queue import QUEUE_NAME
-from app.dependencies import DEVICE_COOKIE, SESSION_COOKIE
-from app.modules.auth.cli import add_logged_in_user
+from app.modules.auth.cli import add_user
 from app.modules.devices.cli import add_tablet
 from app.modules.pipeline.service import FeedbackPipeline
 from app.providers.s3_storage import S3Storage
@@ -47,8 +47,8 @@ def body(*points: dict[str, str]) -> dict[str, Any]:
 @pytest.fixture
 async def manager(api: httpx.AsyncClient) -> httpx.AsyncClient:
     """The API client, logged in as a manager of "My Cafe"."""
-    token = await add_logged_in_user(OWNER_URL, "My Cafe", "me@example.com", "manager")
-    api.cookies.set(SESSION_COOKIE, token)
+    password = await add_user(OWNER_URL, "My Cafe", "me@example.com", "manager")
+    await api.post("/auth/login", json={"email": "me@example.com", "password": password})
     return api
 
 
@@ -173,6 +173,7 @@ async def test_another_restaurant_looks_like_nothing(
         (COFFEE | {"aspect": "कॉफ़ी"}, "not_in_english"),
         (COFFEE | {"observation": " "}, "empty_text"),
         (COFFEE | {"category": "secretword"}, "bad_input"),
+        (COFFEE | {"observation": "cold\x00"}, "bad_input"),
     ],
 )
 async def test_people_follow_the_same_rules_as_the_ai(

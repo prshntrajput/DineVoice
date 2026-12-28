@@ -1,4 +1,4 @@
-"""Secret tokens for tablets, and later for logins."""
+"""Secret tokens for tablets and logins."""
 
 import hashlib
 import secrets
