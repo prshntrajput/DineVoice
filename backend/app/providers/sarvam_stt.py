@@ -39,6 +39,9 @@ def to_our_error(error: ApiError | httpx.TransportError) -> AppError:
 
 
 class SarvamSpeechToText:
+    provider = "sarvam"
+    model = "saaras:v4"
+
     def __init__(self, client: AsyncSarvamAI) -> None:
         self._client = client
 
@@ -59,7 +62,7 @@ class SarvamSpeechToText:
         sound = await asyncio.to_thread(part.read_bytes)
         response = await self._client.speech_to_text.transcribe(
             file=(part.name, sound, "audio/wav"),
-            model="saaras:v4",
+            model=self.model,
             mode="codemix",
             language_code="unknown",
             keyterms=keyterms or None,

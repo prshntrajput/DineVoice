@@ -9,6 +9,7 @@ from app.core.errors import TemporaryProviderError
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import Category, FeedbackAnalysis, Observation
 from app.modules.extraction.service import PROMPTS_DIR, ExtractionService
+from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import LlmAnswer
 
 pytestmark = pytest.mark.anyio
@@ -18,6 +19,9 @@ TRANSCRIPT = "Dal ठंडी थी but the waiter was polite"
 
 class FakeLlm:
     """Gives prepared answers and remembers what it was asked."""
+
+    provider = "fake"
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, *answers: FeedbackAnalysis | str | Exception) -> None:
         self.answers = list(answers)
@@ -52,8 +56,8 @@ GOOD = analysis_with("Dal ठंडी थी")
 INVENTED = analysis_with("the dal was spoiled")
 
 
-def make_service(llm: FakeLlm) -> ExtractionService:
-    return ExtractionService(llm, prompt_version="extract_v1")
+def make_service(llm: FakeLlm, usage: UsageList | None = None) -> ExtractionService:
+    return ExtractionService(llm, "extract_v1", UsageMeter(usage or UsageList()))
 
 
 async def test_good_answer_needs_one_try() -> None:
@@ -124,9 +128,24 @@ async def test_counts_the_tokens_of_every_try() -> None:
 
 async def test_llm_down_is_not_a_bad_answer() -> None:
     llm = FakeLlm(TemporaryProviderError("llm_unavailable"))
+    usage = UsageList()
 
     with pytest.raises(TemporaryProviderError):
-        await make_service(llm).extract(TRANSCRIPT)
+        await make_service(llm, usage).extract(TRANSCRIPT)
+
+    assert [call.ok for call in usage.calls] == [False]
+
+
+async def test_every_try_is_written_down_without_the_customers_words() -> None:
+    usage = UsageList()
+
+    await make_service(FakeLlm(INVENTED, GOOD), usage).extract(TRANSCRIPT)
+
+    assert [(c.step, c.prompt_version, c.ok) for c in usage.calls] == [
+        ("extraction", "extract_v1", True)
+    ] * 2
+    assert all(call.input_tokens == 100 and call.cost_inr > 0 for call in usage.calls)
+    assert "polite" not in str(usage.calls)
 
 
 async def test_customer_words_stay_inside_the_tags() -> None:

@@ -5,19 +5,22 @@ from sarvamai import AsyncSarvamAI
 from app.core.config import Settings
 from app.modules.extraction.service import ExtractionService
 from app.modules.transcription.service import TranscriptionService
-from app.providers.llm import LangChainLlm, create_chat_model
+from app.modules.usage.meter import UsageLog, UsageMeter
+from app.providers.llm import create_llm
 from app.providers.sarvam_stt import SarvamSpeechToText
 
 
-def create_transcription_service(settings: Settings) -> TranscriptionService:
+def create_transcription_service(settings: Settings, usage: UsageLog) -> TranscriptionService:
     client = AsyncSarvamAI(api_subscription_key=settings.sarvam_api_key.get_secret_value())
     return TranscriptionService(
         SarvamSpeechToText(client),
         max_recording_seconds=settings.max_recording_seconds,
         max_part_seconds=settings.max_audio_part_seconds,
+        usage=UsageMeter(usage),
     )
 
 
-def create_extraction_service(settings: Settings) -> ExtractionService:
-    llm = LangChainLlm(create_chat_model(settings))
-    return ExtractionService(llm, prompt_version=settings.extraction_prompt)
+def create_extraction_service(settings: Settings, usage: UsageLog) -> ExtractionService:
+    return ExtractionService(
+        create_llm(settings), prompt_version=settings.extraction_prompt, usage=UsageMeter(usage)
+    )

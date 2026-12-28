@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import FeedbackAnalysis
+from app.modules.usage.meter import UsageMeter
 from app.providers.interfaces import LlmAnswer, StructuredLlm
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
@@ -22,8 +23,10 @@ class ExtractionResult:
 
 
 class ExtractionService:
-    def __init__(self, llm: StructuredLlm, prompt_version: str) -> None:
+    def __init__(self, llm: StructuredLlm, prompt_version: str, usage: UsageMeter) -> None:
         self._llm = llm
+        self._usage = usage
+        self._prompt_version = prompt_version
         self._rules = (PROMPTS_DIR / f"{prompt_version}.md").read_text(encoding="utf-8")
 
     async def extract(self, transcript: str) -> ExtractionResult:
@@ -34,7 +37,7 @@ class ExtractionService:
 
         for tries in range(1, MAX_TRIES + 1):
             message = build_message(transcript, problems)
-            answer = await self._llm.ask(self._rules, message, FeedbackAnalysis)
+            answer = await self._ask(message)
             input_tokens += answer.input_tokens
             output_tokens += answer.output_tokens
 
@@ -43,6 +46,15 @@ class ExtractionService:
                 return ExtractionResult(answer.value, [], tries, input_tokens, output_tokens)
 
         return ExtractionResult(None, problems, MAX_TRIES, input_tokens, output_tokens)
+
+    async def _ask(self, message: str) -> LlmAnswer[FeedbackAnalysis]:
+        async with self._usage.measure(
+            "extraction", self._llm.provider, self._llm.model, self._prompt_version
+        ) as call:
+            answer = await self._llm.ask(self._rules, message, FeedbackAnalysis)
+            call.input_tokens = answer.input_tokens
+            call.output_tokens = answer.output_tokens
+        return answer
 
 
 def find_problems(answer: LlmAnswer[FeedbackAnalysis], transcript: str) -> list[str]:

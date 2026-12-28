@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
-from app.providers.llm import LangChainLlm, create_chat_model
+from app.providers.llm import LangChainLlm, create_llm
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("waits")]
 
@@ -48,7 +48,7 @@ class FakeGoogle:
 
 def make_llm(google: FakeGoogle) -> LangChainLlm:
     client_args = {"transport": httpx2.MockTransport(google)}
-    return LangChainLlm(create_chat_model(get_settings(), client_args))
+    return create_llm(get_settings(), client_args)
 
 
 async def test_fills_the_shape_and_counts_tokens() -> None:

@@ -27,8 +27,13 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = Field(min_length=1)
 
     llm_model: str = "gemini-3.5-flash-lite"
+    # About 80% of what Google allows for our key. The free tier allows 15.
+    llm_calls_per_minute: int = Field(default=12, gt=0)
     # The file name in extraction/prompts. Change it to go back to an older prompt.
     extraction_prompt: str = "extract_v1"
+
+    # One line for each AI call: tokens, time and cost. Never the customer's words.
+    usage_file: Path = BACKEND_DIR / "usage.jsonl"
 
     max_recording_seconds: int = 120
     # Sarvam's limit for one request is 30 seconds. We stay a little below.

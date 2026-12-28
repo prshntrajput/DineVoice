@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from app.core.errors import BadAudio
 from app.modules.transcription import audio
+from app.modules.usage.meter import UsageMeter
 from app.providers.interfaces import SpeechToText, Transcript
 
 EXTRA_SECONDS = 5  # slow browsers stop a little late
@@ -28,9 +29,14 @@ class TranscriptionResult:
 
 class TranscriptionService:
     def __init__(
-        self, stt: SpeechToText, max_recording_seconds: float, max_part_seconds: float
+        self,
+        stt: SpeechToText,
+        max_recording_seconds: float,
+        max_part_seconds: float,
+        usage: UsageMeter,
     ) -> None:
         self._stt = stt
+        self._usage = usage
         self._max_seconds = max_recording_seconds + EXTRA_SECONDS
         self._max_part = max_part_seconds
 
@@ -39,7 +45,11 @@ class TranscriptionService:
         with TemporaryDirectory(prefix="dinevoice-") as folder:
             # FFmpeg blocks, so it runs in a thread and other jobs can go on.
             prepared = await asyncio.to_thread(self._prepare, recording, Path(folder))
-            transcript = await self._stt.transcribe(prepared.parts, keyterms)
+            async with self._usage.measure(
+                "transcription", self._stt.provider, self._stt.model
+            ) as call:
+                transcript = await self._stt.transcribe(prepared.parts, keyterms)
+                call.audio_seconds = prepared.seconds
         if not transcript.text:
             raise BadAudio("no_speech")
         return TranscriptionResult(transcript, prepared.seconds, len(prepared.parts))

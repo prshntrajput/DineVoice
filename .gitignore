@@ -22,7 +22,11 @@ node_modules/
 .next/
 *.tsbuildinfo
 
+# cost of each AI call on this computer
+/backend/usage.jsonl
+
 # recordings are personal data
+/clips/
 *.wav
 *.mp3
 *.m4a

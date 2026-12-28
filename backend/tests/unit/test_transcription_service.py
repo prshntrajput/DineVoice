@@ -7,6 +7,7 @@ import pytest
 from app.core.errors import BadAudio, TemporaryProviderError
 from app.modules.transcription import audio
 from app.modules.transcription.service import TranscriptionService
+from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import Transcript
 from tests.sounds import make_clip
 
@@ -15,6 +16,9 @@ pytestmark = pytest.mark.anyio
 
 class FakeSpeechToText:
     """Stands in for Sarvam. Fast, free, and it remembers what it got."""
+
+    provider = "fake"
+    model = "saaras:v4"
 
     def __init__(self, text: str = "service अच्छी थी", error: Exception | None = None) -> None:
         self.text = text
@@ -32,8 +36,9 @@ class FakeSpeechToText:
         return Transcript(text=self.text, language_code="hi-IN")
 
 
-def make_service(stt: FakeSpeechToText) -> TranscriptionService:
-    return TranscriptionService(stt, max_recording_seconds=120, max_part_seconds=28)
+def make_service(stt: FakeSpeechToText, usage: UsageList | None = None) -> TranscriptionService:
+    meter = UsageMeter(usage or UsageList())
+    return TranscriptionService(stt, max_recording_seconds=120, max_part_seconds=28, usage=meter)
 
 
 @pytest.fixture(autouse=True)
@@ -46,14 +51,16 @@ def temp_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 async def test_short_clip_is_one_part(tmp_path: Path) -> None:
     stt = FakeSpeechToText()
+    usage = UsageList()
     clip = make_clip(tmp_path / "clip.webm", "1", 5, "-c:a", "libopus")
 
-    result = await make_service(stt).transcribe(clip, ["cold coffee"])
+    result = await make_service(stt, usage).transcribe(clip, ["cold coffee"])
 
     assert result.transcript.text == "service अच्छी थी"
     assert result.audio_seconds == pytest.approx(5, abs=0.1)
     assert result.part_count == 1
     assert stt.keyterms == ["cold coffee"]
+    assert usage.calls[0].audio_seconds == result.audio_seconds
 
 
 async def test_long_clip_is_cut_at_silence_and_stays_in_order(tmp_path: Path) -> None:
@@ -82,12 +89,14 @@ async def test_bad_recordings_never_reach_sarvam(
     tmp_path: Path, sound: str, seconds: float, code: str
 ) -> None:
     stt = FakeSpeechToText()
+    usage = UsageList()
     clip = make_clip(tmp_path / "clip.wav", sound, seconds)
 
     with pytest.raises(BadAudio, match=code):
-        await make_service(stt).transcribe(clip, [])
+        await make_service(stt, usage).transcribe(clip, [])
 
     assert stt.names == []
+    assert usage.calls == []
 
 
 async def test_file_without_any_sound_data_is_no_speech(tmp_path: Path) -> None:

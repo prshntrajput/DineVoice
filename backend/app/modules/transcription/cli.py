@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.modules.usage.meter import UsageFile
 from app.services import create_transcription_service
 
 
@@ -22,7 +23,9 @@ def main() -> int:
     if not args.clip.is_file():
         parser.error(f"file not found: {args.clip}")
 
-    service = create_transcription_service(get_settings())
+    settings = get_settings()
+    usage = UsageFile(settings.usage_file)
+    service = create_transcription_service(settings, usage)
     menu = [word.strip() for word in args.menu.split(",") if word.strip()]
 
     try:
@@ -34,7 +37,7 @@ def main() -> int:
     print(result.transcript.text)
     print(
         f"[{result.audio_seconds:.1f} s, {result.part_count} part(s), "
-        f"language {result.transcript.language_code}]",
+        f"language {result.transcript.language_code}, ₹{usage.total_rupees():.2f}]",
         file=sys.stderr,
     )
     return 0

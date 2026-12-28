@@ -14,6 +14,9 @@ class Transcript(BaseModel):
 
 
 class SpeechToText(Protocol):
+    provider: str
+    model: str
+
     async def transcribe(self, parts: list[Path], keyterms: list[str]) -> Transcript:
         """Turn the audio parts into one text, in the same order."""
         ...
@@ -30,6 +33,9 @@ class LlmAnswer[Shape: BaseModel]:
 
 
 class StructuredLlm(Protocol):
+    provider: str
+    model: str
+
     async def ask[Shape: BaseModel](
         self, rules: str, data: str, shape: type[Shape]
     ) -> LlmAnswer[Shape]:

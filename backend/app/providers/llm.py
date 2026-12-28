@@ -1,6 +1,6 @@
 """The only file that knows which AI company answers our questions.
 
-To use another company, return its LangChain model in create_chat_model. LangChain gives all
+To use another company, build its LangChain model in create_llm. LangChain gives all
 companies the same error classes, so the rest of this file stays almost the same.
 """
 
@@ -24,12 +24,10 @@ from app.providers.interfaces import LlmAnswer
 from app.providers.retries import quick_retry
 
 
-def create_chat_model(
-    settings: Settings, client_args: dict[str, Any] | None = None
-) -> BaseChatModel:
+def create_llm(settings: Settings, client_args: dict[str, Any] | None = None) -> "LangChainLlm":
     """Tests use `client_args` to put a fake server in place of Google."""
     # No temperature here: Gemini 3.5 ignores it.
-    return ChatGoogleGenerativeAI(
+    chat_model = ChatGoogleGenerativeAI(
         model=settings.llm_model,
         api_key=settings.gemini_api_key,
         timeout=30,
@@ -37,6 +35,7 @@ def create_chat_model(
         max_retries=1,  # 1 means "no hidden retries". 0 would mean "Google's default", which is 5.
         client_args=client_args,
     )
+    return LangChainLlm(chat_model, provider="gemini", model=settings.llm_model)
 
 
 def is_temporary(error: BaseException) -> bool:
@@ -74,8 +73,10 @@ def explain(error: BaseException | None) -> str:
 
 
 class LangChainLlm:
-    def __init__(self, model: BaseChatModel) -> None:
-        self._model = model
+    def __init__(self, chat_model: BaseChatModel, provider: str, model: str) -> None:
+        self._chat_model = chat_model
+        self.provider = provider
+        self.model = model
 
     async def ask[Shape: BaseModel](
         self, rules: str, data: str, shape: type[Shape]
@@ -97,6 +98,8 @@ class LangChainLlm:
     @quick_retry(is_temporary, asked_wait)
     async def _call(self, rules: str, data: str, shape: type[BaseModel]) -> dict[str, Any]:
         # include_raw gives us the token count, and an error text instead of an exception.
-        model = self._model.with_structured_output(shape, include_raw=True, method="json_schema")
-        answer = await model.ainvoke([SystemMessage(rules), HumanMessage(data)])
+        chat_model = self._chat_model.with_structured_output(
+            shape, include_raw=True, method="json_schema"
+        )
+        answer = await chat_model.ainvoke([SystemMessage(rules), HumanMessage(data)])
         return cast(dict[str, Any], answer)
