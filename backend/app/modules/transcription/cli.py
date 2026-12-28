@@ -9,12 +9,9 @@ import asyncio
 import sys
 from pathlib import Path
 
-from sarvamai import AsyncSarvamAI
-
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.modules.transcription.service import TranscriptionService
-from app.providers.sarvam_stt import SarvamSpeechToText
+from app.services import create_transcription_service
 
 
 def main() -> int:
@@ -25,13 +22,7 @@ def main() -> int:
     if not args.clip.is_file():
         parser.error(f"file not found: {args.clip}")
 
-    settings = get_settings()
-    client = AsyncSarvamAI(api_subscription_key=settings.sarvam_api_key.get_secret_value())
-    service = TranscriptionService(
-        SarvamSpeechToText(client),
-        max_recording_seconds=settings.max_recording_seconds,
-        max_part_seconds=settings.max_audio_part_seconds,
-    )
+    service = create_transcription_service(get_settings())
     menu = [word.strip() for word in args.menu.split(",") if word.strip()]
 
     try:

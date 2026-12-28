@@ -6,11 +6,11 @@ For example, a customer says:
 
 > "Service अच्छी थी but coffee ठंडी थी"
 
-The goal is to save two separate points, each with the customer's own words as proof:
+The AI finds two separate points, each with the customer's own words as proof:
 
 | Category | About | Feeling | Proof |
 |---|---|---|---|
-| service | staff | positive | Service अच्छी थी |
+| service | service | positive | Service अच्छी थी |
 | drink_quality | coffee | negative | coffee ठंडी थी |
 
 ## Status
@@ -19,7 +19,7 @@ This project is in progress.
 
 - [x] Backend setup, with local Postgres, Redis and S3 storage
 - [x] Speech to text
-- [ ] Turning text into observations with an LLM
+- [x] Turning text into observations with an LLM
 - [ ] Measuring how correct the AI is
 - [ ] Upload API, database and background jobs
 - [ ] Recording screen and owner dashboard
@@ -33,16 +33,25 @@ This project is in progress.
 4. Each part goes to Sarvam's `saaras:v4` model, with retries when the service is busy. The restaurant's dish names can be sent too, which helps with spelling.
 5. The texts are joined in order, and the temporary audio is deleted.
 
+## How text becomes observations
+
+1. The LLM fills a fixed Pydantic shape: category, sentiment, a short English sentence, and the customer's exact words as evidence.
+2. Code checks every quote against the transcript, so an invented complaint is caught.
+3. If something is wrong, the LLM sees its exact mistake and tries again, at most 3 times. After that, a person has to look at it.
+4. The customer's words are sent as data, apart from our rules, and the prompt says never to follow orders inside them.
+
+All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is easy to replace.
+
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, Sarvam AI, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), FFmpeg, Docker and a [Sarvam](https://www.sarvam.ai) API key.
+You need [uv](https://docs.astral.sh/uv/), FFmpeg, Docker, a [Sarvam](https://www.sarvam.ai) API key and a [Gemini](https://aistudio.google.com) API key.
 
 ```bash
-cp .env.example backend/.env      # then put your Sarvam key in backend/.env
+cp .env.example backend/.env      # then put your two API keys in backend/.env
 docker compose -f infra/docker-compose.yml up -d
 
 cd backend
@@ -56,7 +65,14 @@ Turn a recording into text:
 uv run python -m app.modules.transcription.cli clip.m4a --menu "paneer tikka, cold coffee"
 ```
 
-Run the checks. The tests use a fake Sarvam server, so they are free:
+Turn a recording, or one typed sentence, into observations:
+
+```bash
+uv run python -m app.modules.extraction.cli clip.m4a
+uv run python -m app.modules.extraction.cli --text "Dal अच्छी थी but service slow थी"
+```
+
+Run the checks. The tests use fake Sarvam and Gemini servers, so they are free:
 
 ```bash
 uv run ruff check . && uv run mypy app && uv run pytest
