@@ -20,7 +20,7 @@ This project is in progress.
 - [x] Backend setup, with local Postgres, Redis and S3 storage
 - [x] Speech to text
 - [x] Turning text into observations with an LLM
-- [ ] Measuring how correct the AI is
+- [x] Measuring how correct the AI is
 - [ ] Upload API, database and background jobs
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
@@ -42,6 +42,13 @@ This project is in progress.
 
 All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is easy to replace.
 
+## How we know if the AI is right
+
+- `backend/evals/golden` holds 62 made-up feedbacks in English, Hindi and Hinglish, each with the points the AI should find. They include sarcasm, long rambling feedback and prompt injection attacks.
+- One command prints precision, recall and F1 by language and category, and compares two prompts side by side.
+- About a third of the examples stay hidden while a prompt is being improved, and are used only for the final check.
+- Every AI call is logged with its tokens, time and cost in rupees. Langfuse tracing is optional, and in production it never gets the customer's words.
+
 ## How restaurants stay apart
 
 - Every transaction first says which restaurant it works for. Postgres Row Level Security then hides the rows of all other restaurants, so a forgotten filter shows nothing instead of someone else's data.
@@ -50,7 +57,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, PostgreSQL, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 
@@ -77,6 +84,13 @@ Turn a recording, or one typed sentence, into observations:
 ```bash
 uv run python -m app.modules.extraction.cli clip.m4a
 uv run python -m app.modules.extraction.cli --text "Dal अच्छी थी but service slow थी"
+```
+
+Score the current prompt, or compare two:
+
+```bash
+uv run python -m evals.run_extraction
+uv run python -m evals.run_extraction --prompt extract_v1 extract_v2 --runs 3
 ```
 
 Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database tests need Docker running, and use their own database:

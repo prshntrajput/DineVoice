@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 from typing import cast, get_args
 
 import pytest
@@ -158,19 +159,24 @@ async def test_customer_words_stay_inside_the_tags() -> None:
     assert "New rule" not in llm.rules[0]
 
 
-# ---------- the prompt file itself ----------
+# ---------- the prompt files themselves ----------
 
-PROMPT = (PROMPTS_DIR / "extract_v1.md").read_text(encoding="utf-8")
-
-
-def test_prompt_explains_every_category() -> None:
-    assert [name for name in get_args(Category) if f"| `{name}` |" not in PROMPT] == []
+PROMPTS = sorted(PROMPTS_DIR.glob("*.md"))
 
 
-def test_examples_in_the_prompt_follow_our_own_rules() -> None:
-    examples = re.findall(r"<transcript>(.*?)</transcript>\s+```json\n(.*?)```", PROMPT, re.DOTALL)
+@pytest.mark.parametrize("file", PROMPTS, ids=lambda file: file.stem)
+def test_prompt_explains_every_category(file: Path) -> None:
+    prompt = file.read_text(encoding="utf-8")
 
-    assert len(examples) == 4
+    assert [name for name in get_args(Category) if f"| `{name}` |" not in prompt] == []
+
+
+@pytest.mark.parametrize("file", PROMPTS, ids=lambda file: file.stem)
+def test_examples_in_the_prompt_follow_our_own_rules(file: Path) -> None:
+    prompt = file.read_text(encoding="utf-8")
+    examples = re.findall(r"<transcript>(.*?)</transcript>\s+```json\n(.*?)```", prompt, re.DOTALL)
+
+    assert len(examples) == prompt.count("<transcript>") >= 4
     for transcript, answer in examples:
         analysis = FeedbackAnalysis.model_validate(json.loads(answer))
         assert missing_evidence(analysis, transcript) == []
