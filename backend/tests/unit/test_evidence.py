@@ -1,7 +1,13 @@
 import pytest
 
-from app.modules.extraction.evidence import is_in_transcript, missing_evidence
+from app.modules.extraction.evidence import (
+    clean,
+    find_in_transcript,
+    is_in_transcript,
+    missing_evidence,
+)
 from app.modules.extraction.schemas import FeedbackAnalysis, Observation
+from evals.golden_set import load_examples
 
 TRANSCRIPT = "Dal बहुत नमकीन थी, but the waiter was VERY polite. उसने हमें scolded नहीं किया!"
 
@@ -57,3 +63,43 @@ def test_returns_only_the_invented_quotes() -> None:
     )
 
     assert missing_evidence(analysis, TRANSCRIPT) == ["coffee was cold"]
+
+
+@pytest.mark.parametrize(
+    ("quote", "marked"),
+    [
+        ("dal बहुत नमकीन थी", "Dal बहुत नमकीन थी"),
+        ("THE waiter was very polite.", "the waiter was VERY polite"),
+        ("थी but the", "थी, but the"),  # the comma between the words is marked too
+        ("scolded नहीं किया", "scolded नहीं किया"),
+    ],
+)
+def test_the_place_of_a_quote(quote: str, marked: str) -> None:
+    place = find_in_transcript(quote, TRANSCRIPT)
+    assert place is not None
+    assert TRANSCRIPT[slice(*place)] == marked
+
+
+def test_the_place_in_text_that_is_stored_in_another_way() -> None:
+    # The same words, but with an invisible joiner, two-part letters and an emoji before them.
+    transcript = "😀😀 पक्\u200dका फ\u093cल cafe\u0301 था"
+    place = find_in_transcript("पक्का फ़ल café", transcript)
+    assert place is not None
+    assert transcript[slice(*place)] == "पक्\u200dका फ\u093cल cafe\u0301"
+
+
+@pytest.mark.parametrize("quote", ["cold", "the food was cold", "", "..."])
+def test_no_place_for_words_that_were_not_said(quote: str) -> None:
+    assert find_in_transcript(quote, TRANSCRIPT) is None
+
+
+def test_every_real_quote_has_a_place() -> None:
+    """If a quote passes the evidence check, the dashboard must be able to mark it."""
+    for example in load_examples():
+        words = clean(example.transcript).split()
+        for start in range(len(words)):
+            quote = " ".join(words[start : start + 4])
+            assert is_in_transcript(quote, example.transcript)
+            place = find_in_transcript(quote, example.transcript)
+            assert place is not None, (example.id, quote)
+            assert clean(example.transcript[slice(*place)]) == quote

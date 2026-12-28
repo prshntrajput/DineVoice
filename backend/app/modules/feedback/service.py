@@ -6,7 +6,7 @@ from app.core.db import Database
 from app.core.errors import NotAudio
 from app.modules.devices.service import KnownDevice
 from app.modules.feedback import repository
-from app.modules.feedback.file_type import is_audio
+from app.modules.feedback.file_type import audio_type
 from app.modules.feedback.jobs import ask_for_processing
 from app.providers.interfaces import FileStorage, JobQueue
 
@@ -25,7 +25,8 @@ class FeedbackService:
         audio: bytes,
     ) -> UUID:
         """The same recording can come many times. It is saved once and gives the same ID."""
-        if not is_audio(audio):
+        content_type = audio_type(audio)
+        if content_type is None:
             raise NotAudio("not_audio")
 
         saved = await self._find(device.restaurant_id, client_submission_id)
@@ -36,7 +37,7 @@ class FeedbackService:
         audio_key = f"audio/{device.restaurant_id}/{client_submission_id}"
         # Audio first. If we stop here, a file without a row is only wasted space. The other
         # way round we could have a feedback without its audio, and that would be lost.
-        await self._storage.save(audio_key, audio)
+        await self._storage.save(audio_key, audio, content_type)
 
         async with self._database.for_restaurant(device.restaurant_id) as session:
             added = await repository.add_once(

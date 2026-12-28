@@ -69,6 +69,8 @@ async def add_request_id(
     request.state.request_id = uuid4().hex
     response = await call_next(request)
     response.headers["X-Request-ID"] = request.state.request_id
+    # Answers hold customers' words. No browser or proxy may keep a copy after the logout.
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 

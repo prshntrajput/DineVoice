@@ -12,7 +12,7 @@ from app.core.tokens import hash_token, new_token
 from app.modules.devices import repository
 from app.modules.devices.models import Device
 from app.modules.devices.schemas import PairCode, Tablet, TabletStatus, ThisTablet
-from app.modules.restaurants.service import get_name
+from app.modules.restaurants.service import get_settings_of
 
 # Without 0, O, 1, I and L. People read this code from one screen and type it on another.
 CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -45,8 +45,10 @@ class DeviceService:
         return KnownDevice(device.id, device.restaurant_id, device.name)
 
     async def describe(self, device: KnownDevice) -> ThisTablet:
-        name = await get_name(self._database, device.restaurant_id)
-        return ThisTablet(name=device.name, restaurant=name, restaurant_id=device.restaurant_id)
+        restaurant = await get_settings_of(self._database, device.restaurant_id)
+        return ThisTablet(
+            name=device.name, restaurant=restaurant.name, restaurant_id=device.restaurant_id
+        )
 
     async def list(self, restaurant_id: UUID) -> list[Tablet]:
         async with self._database.for_restaurant(restaurant_id) as session:

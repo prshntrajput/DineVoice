@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.feedback.file_type import is_audio
+from app.modules.feedback.file_type import audio_type
 from tests.sounds import make_clip
 
 
@@ -11,7 +11,7 @@ def test_real_recordings_are_accepted(tmp_path: Path, name: str) -> None:
     codec = ["-c:a", "libopus"] if name.endswith(("webm", "ogg")) else []
     clip = make_clip(tmp_path / name, "1", 0.2, *codec)
 
-    assert is_audio(clip.read_bytes())
+    assert audio_type(clip.read_bytes())
 
 
 @pytest.mark.parametrize(
@@ -28,4 +28,4 @@ def test_real_recordings_are_accepted(tmp_path: Path, name: str) -> None:
     ],
 )
 def test_other_files_are_refused(content: bytes) -> None:
-    assert not is_audio(content)
+    assert audio_type(content) is None

@@ -142,7 +142,7 @@ def silent_clip(tmp_path_factory: pytest.TempPathFactory) -> bytes:
 async def kitchen(database: Database, owner: AsyncEngine, bucket: Any, clip: bytes) -> Kitchen:
     settings = Settings()
     storage = S3Storage(bucket, settings.s3_bucket)
-    await storage.save("audio/test", clip)
+    await storage.save("audio/test", clip, "audio/webm")
     restaurant_id, feedback_id = uuid4(), uuid4()
     async with owner.begin() as connection:
         values = {"r": restaurant_id, "f": feedback_id, "d": uuid4(), "s": uuid4()}
@@ -318,7 +318,7 @@ async def test_a_wrong_key_is_not_tried_again(kitchen: Kitchen) -> None:
 
 
 async def test_silence_costs_nothing(kitchen: Kitchen, bucket: Any, silent_clip: bytes) -> None:
-    await S3Storage(bucket, Settings().s3_bucket).save("audio/test", silent_clip)
+    await S3Storage(bucket, Settings().s3_bucket).save("audio/test", silent_clip, "audio/webm")
 
     await kitchen.process()
 

@@ -19,9 +19,11 @@ from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
 from app.modules.devices.router import router as devices_router
 from app.modules.devices.service import DeviceService
+from app.modules.feedback.reading import FeedbackReader
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
+from app.modules.restaurants.router import router as restaurant_router
 from app.providers.s3_storage import S3Storage, create_s3_client
 
 
@@ -44,6 +46,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.auth = AuthService(database, limiter, passwords)
     app.state.managers = ManagerService(database, passwords)
     app.state.devices = DeviceService(database, limiter)
+    app.state.database = database
+    app.state.reader = FeedbackReader(database, storage)
     app.state.feedback = FeedbackService(database, storage, jobs)
     app.state.reviews = ReviewService(database, jobs)
     yield
@@ -68,4 +72,5 @@ api.include_router(auth_router)
 api.include_router(managers_router)
 api.include_router(devices_router)
 api.include_router(feedback_router)
+api.include_router(restaurant_router)
 app.include_router(api)

@@ -1,18 +1,27 @@
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
 from app.core.api import ErrorAnswer
 from app.dependencies import (
     CurrentDevice,
     CurrentUser,
+    FeedbackReaderDep,
     FeedbackServiceDep,
     ReviewServiceDep,
     SettingsDep,
 )
 from app.modules.extraction.schemas import FeedbackAnalysis
-from app.modules.feedback.schemas import ReviewAnswer, UploadAnswer, UploadFields
+from app.modules.feedback.schemas import (
+    AudioLink,
+    FeedbackDetail,
+    FeedbackFilter,
+    FeedbackPage,
+    ReviewAnswer,
+    UploadAnswer,
+    UploadFields,
+)
 from app.modules.feedback.upload import read_upload
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
@@ -46,6 +55,31 @@ async def upload_feedback(
         device, fields.client_submission_id, fields.consent_version, audio
     )
     return UploadAnswer(feedback_id=feedback_id)
+
+
+@router.get("", responses={status: {"model": ErrorAnswer} for status in (401, 422)})
+async def list_feedback(
+    wanted: Annotated[FeedbackFilter, Query()], user: CurrentUser, reader: FeedbackReaderDep
+) -> FeedbackPage:
+    return await reader.list(user.restaurant_id, wanted)
+
+
+@router.get(
+    "/{feedback_id}", responses={status: {"model": ErrorAnswer} for status in (401, 404, 422)}
+)
+async def get_feedback(
+    feedback_id: UUID, user: CurrentUser, reader: FeedbackReaderDep
+) -> FeedbackDetail:
+    return await reader.detail(user.restaurant_id, feedback_id)
+
+
+@router.get(
+    "/{feedback_id}/audio", responses={status: {"model": ErrorAnswer} for status in (401, 404, 422)}
+)
+async def get_audio_link(
+    feedback_id: UUID, user: CurrentUser, reader: FeedbackReaderDep
+) -> AudioLink:
+    return await reader.audio_link(user.restaurant_id, feedback_id)
 
 
 @router.put(

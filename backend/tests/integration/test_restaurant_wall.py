@@ -122,6 +122,7 @@ async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) ->
         "UPDATE ai_usage SET cost_inr = 0",
         "INSERT INTO devices (restaurant_id, name) VALUES (gen_random_uuid(), 'x')",
         "UPDATE devices SET restaurant_id = gen_random_uuid()",
+        "UPDATE restaurants SET name = 'x'",
         "UPDATE users SET role = 'owner'",
         "UPDATE users SET restaurant_id = gen_random_uuid()",
         "UPDATE sessions SET expires_at = now() + interval '1 year'",
@@ -131,6 +132,19 @@ async def test_the_app_user_can_not_break_the_wall(database: Database, statement
     with pytest.raises(DBAPIError, match="must be owner|permission denied|row-level security"):
         async with database.before_restaurant_is_known() as session:
             await session.execute(text(statement))
+
+
+async def test_a_restaurant_can_only_change_its_own_menu(
+    database: Database, owner: AsyncEngine, two_restaurants: Two
+) -> None:
+    mine, _ = two_restaurants
+    async with database.for_restaurant(mine.id) as session:
+        await session.execute(text("UPDATE restaurants SET stt_keyterms = '{ghee}'"))
+    async with owner.connect() as connection:
+        changed = await connection.scalars(
+            text("SELECT id FROM restaurants WHERE stt_keyterms = '{ghee}'")
+        )
+        assert changed.all() == [mine.id]
 
 
 async def test_an_error_undoes_the_whole_transaction(

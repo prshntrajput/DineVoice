@@ -1,25 +1,30 @@
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.core.db import Database
 from app.modules.restaurants.models import Restaurant
+from app.modules.restaurants.schemas import RestaurantSettings
 
 
-async def get_menu_words(database: Database, restaurant_id: UUID) -> list[str]:
-    """Dish names that help the speech model."""
+async def get_settings_of(database: Database, restaurant_id: UUID) -> RestaurantSettings:
     async with database.for_restaurant(restaurant_id) as session:
-        words = await session.scalar(
-            select(Restaurant.stt_keyterms).where(Restaurant.id == restaurant_id)
+        row = await session.execute(
+            select(Restaurant.name, Restaurant.timezone, Restaurant.stt_keyterms).where(
+                Restaurant.id == restaurant_id
+            )
         )
-    return words or []
+    name, timezone, menu_words = row.one()
+    return RestaurantSettings(name=name, timezone=timezone, menu_words=menu_words)
 
 
-async def get_name(database: Database, restaurant_id: UUID) -> str:
+async def change_menu_words(database: Database, restaurant_id: UUID, words: list[str]) -> None:
+    """Dish names that help the speech model. They work from the next recording on."""
     async with database.for_restaurant(restaurant_id) as session:
-        name = await session.scalar(select(Restaurant.name).where(Restaurant.id == restaurant_id))
-    return name or ""
+        await session.execute(
+            update(Restaurant).where(Restaurant.id == restaurant_id).values(stt_keyterms=words)
+        )
 
 
 async def find_or_add_restaurant(

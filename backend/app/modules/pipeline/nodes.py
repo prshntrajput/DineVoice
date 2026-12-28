@@ -15,7 +15,7 @@ from app.modules.extraction.service import ExtractionService, find_problems
 from app.modules.pipeline import claims, repository
 from app.modules.pipeline.claims import Claim
 from app.modules.pipeline.state import PipelineState
-from app.modules.restaurants.service import get_menu_words
+from app.modules.restaurants.service import get_settings_of
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageMeter, UsageTable
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
@@ -52,7 +52,7 @@ class PipelineNodes:
         if job.audio_key is None:
             raise PermanentProviderError("audio_missing")
         audio = await self._storage.load(job.audio_key)
-        menu_words = await get_menu_words(self._database, job.restaurant_id)
+        restaurant = await get_settings_of(self._database, job.restaurant_id)
         service = TranscriptionService(
             self._stt,
             max_recording_seconds=self._settings.max_recording_seconds,
@@ -62,7 +62,7 @@ class PipelineNodes:
         with TemporaryDirectory(prefix="dinevoice-job-") as folder:
             recording = Path(folder) / "recording"
             await asyncio.to_thread(recording.write_bytes, audio)
-            heard = await service.transcribe(recording, menu_words)
+            heard = await service.transcribe(recording, restaurant.menu_words)
 
         async with self._database.for_restaurant(job.restaurant_id) as session:
             await repository.save_transcript(

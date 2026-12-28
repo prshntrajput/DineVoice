@@ -1,6 +1,7 @@
 """What we need from outside services, without naming any company."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
@@ -24,11 +25,15 @@ class SpeechToText(Protocol):
 
 
 class FileStorage(Protocol):
-    async def save(self, key: str, content: bytes) -> None:
+    async def save(self, key: str, content: bytes, content_type: str) -> None:
         """Save a file. Saving the same key again replaces it."""
         ...
 
     async def load(self, key: str) -> bytes: ...
+
+    async def link(self, key: str, works_for: timedelta) -> str:
+        """A web address of the file. Everybody who has it can open it, until the time is over."""
+        ...
 
 
 class JobQueue(Protocol):

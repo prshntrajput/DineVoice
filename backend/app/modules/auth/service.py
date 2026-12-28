@@ -13,7 +13,7 @@ from app.modules.auth import repository
 from app.modules.auth.models import Role, User
 from app.modules.auth.passwords import Passwords
 from app.modules.auth.schemas import Me
-from app.modules.restaurants.service import get_name
+from app.modules.restaurants.service import get_settings_of
 
 LOGIN_LASTS = timedelta(days=7)
 
@@ -47,8 +47,8 @@ class AuthService:
         return known(user)
 
     async def describe(self, user: KnownUser) -> Me:
-        name = await get_name(self._database, user.restaurant_id)
-        return Me(email=user.email, role=user.role, restaurant=name)
+        restaurant = await get_settings_of(self._database, user.restaurant_id)
+        return Me(email=user.email, role=user.role, restaurant=restaurant.name)
 
     async def login(self, email: str, password: str, ip: str) -> tuple[KnownUser, str]:
         """Gives back the user and the secret token for their cookie.
