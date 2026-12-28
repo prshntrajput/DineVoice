@@ -29,6 +29,7 @@ TEST_DATABASE = "dinevoice_test"
 SERVER = "localhost:5432"
 OWNER_URL = f"postgresql+asyncpg://dinevoice_owner:dev@{SERVER}/{TEST_DATABASE}"
 APP_URL = f"postgresql+asyncpg://app_user:dev@{SERVER}/{TEST_DATABASE}"
+SWEEPER_URL = f"postgresql+asyncpg://app_sweeper:dev@{SERVER}/{TEST_DATABASE}"
 
 
 async def create_empty_database() -> None:
@@ -73,7 +74,7 @@ async def app_engine(
     """The same engine and the same database user as the real API."""
     monkeypatch.setenv("DATABASE_URL", APP_URL)
     # One connection, so each transaction gets the one that the last transaction used.
-    engine = create_engine(Settings(), pool_size=1)
+    engine = create_engine(Settings().database_url, pool_size=1)
     yield engine
     await engine.dispose()
 

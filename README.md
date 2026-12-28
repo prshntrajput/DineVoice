@@ -23,7 +23,7 @@ This project is in progress.
 - [x] Measuring how correct the AI is
 - [x] Database and upload API
 - [x] Worker that processes each recording in the background
-- [ ] Finding and repeating lost jobs
+- [x] Finding and repeating lost jobs
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
 
@@ -43,6 +43,9 @@ This project is in progress.
 - The transcript is saved as soon as it exists, so a crash after that never pays for speech to text twice.
 - If a service is down, the feedback waits 1, 5, 15 and then 60 minutes, or as long as the service asks. After 5 attempts it is marked as failed.
 - No database connection is held while waiting for an AI service.
+- Every minute a sweeper looks in Postgres for stuck feedback and puts it back in the queue. So a killed worker or a lost Redis loses nothing.
+
+I tested this with real processes: a worker killed with `kill -9` in the middle of a job, Redis stopped during an upload, and Redis restarted while a job was running. Every feedback was finished once, and speech to text was paid once.
 
 ## How speech to text works
 
@@ -94,6 +97,9 @@ uv run fastapi dev app/main.py    # http://127.0.0.1:8000/api/v1/health/live
 
 # in a second terminal, the worker
 uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 10
+
+# in a third terminal, the timed jobs
+uv run taskiq scheduler app.scheduler:scheduler
 ```
 
 Make a tablet token, then send a recording to the API:

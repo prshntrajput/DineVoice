@@ -274,10 +274,22 @@ async def test_a_service_is_down_so_try_later(
         assert timedelta(minutes=minutes - 0.2) < wait <= timedelta(minutes=minutes)
 
 
+async def test_copies_of_a_job_do_not_use_up_the_attempts(kitchen: Kitchen) -> None:
+    """With a long queue, one feedback can be in Redis many times."""
+    kitchen.stt.error = TemporaryProviderError("stt_unavailable")
+
+    for _ in range(5):
+        await kitchen.process()
+
+    feedback = await kitchen.feedback()
+    assert (feedback.status, feedback.attempts) == ("queued", 1)
+
+
 async def test_a_later_try_clears_the_old_error(kitchen: Kitchen) -> None:
     kitchen.llm.error = TemporaryProviderError("llm_unavailable")
     await kitchen.process()
     kitchen.llm.error = None
+    await kitchen.change(next_attempt_at="now()")
     await kitchen.process()
 
     feedback = await kitchen.feedback()

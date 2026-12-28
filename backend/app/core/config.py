@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     redis_url: RedisDsn = Field(repr=False)
     # Owner of the tables, only for migrations. The API and the worker must never get it.
     migration_database_url: PostgresDsn | None = Field(default=None, repr=False)
+    # Only for finding stuck jobs. This user sees all restaurants, so the API must not get it.
+    sweeper_database_url: PostgresDsn | None = Field(default=None, repr=False)
     s3_url: str
     s3_access_key: SecretStr = Field(min_length=1)
     s3_secret_key: SecretStr = Field(min_length=1)

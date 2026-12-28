@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import get_args
 from uuid import UUID
 
+from pydantic import PostgresDsn
 from sqlalchemy import CheckConstraint, MetaData, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -13,8 +14,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
-
-from app.core.config import Settings
 
 
 class Base(DeclarativeBase):
@@ -38,9 +37,9 @@ def only_values(column: str, literal: object) -> CheckConstraint:
     return CheckConstraint(f"{column} IN ({values})", name=column)
 
 
-def create_engine(settings: Settings, pool_size: int = 10) -> AsyncEngine:
+def create_engine(database_url: PostgresDsn, pool_size: int = 10) -> AsyncEngine:
     return create_async_engine(
-        str(settings.database_url),
+        str(database_url),
         pool_size=pool_size,
         max_overflow=0,  # the pool can't grow in secret and use up all connections of Postgres
         pool_pre_ping=True,  # replaces connections that died, for example after a restart

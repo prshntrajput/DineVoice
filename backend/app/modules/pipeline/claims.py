@@ -40,14 +40,21 @@ class Claim:
 
 
 async def claim(session: AsyncSession, restaurant_id: UUID, feedback_id: UUID) -> Claim | None:
-    """Take the job. None means: it is done, or someone else works on it."""
+    """Take the job. None means: it is done, someone else works on it, or it has to wait.
+
+    A queued row with an error_code failed before and waits for its next time. Without this
+    check, copies of the job in the queue would use up all attempts within seconds.
+    """
     result = await session.execute(
         update(Feedback)
         .where(
             Feedback.id == feedback_id,
             Feedback.restaurant_id == restaurant_id,
             or_(
-                Feedback.status == "queued",
+                and_(
+                    Feedback.status == "queued",
+                    or_(Feedback.error_code.is_(None), Feedback.next_attempt_at <= func.now()),
+                ),
                 and_(Feedback.status == "processing", Feedback.locked_until < func.now()),
             ),
         )

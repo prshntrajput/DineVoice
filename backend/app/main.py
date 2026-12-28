@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Before "yield" runs once at the start, after "yield" runs once at the end."""
     # Read settings now, so a missing one stops the app at start and not at the first request.
     settings = get_settings()
-    engine = create_engine(settings)
+    engine = create_engine(settings.database_url)
     database = Database(engine)
     storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
     app.state.devices = DeviceService(database)
