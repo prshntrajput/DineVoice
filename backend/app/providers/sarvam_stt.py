@@ -35,7 +35,7 @@ def to_our_error(error: ApiError | httpx.TransportError) -> AppError:
         return TemporaryProviderError("stt_no_credits")
     if status is not None and 400 <= status < 500 and not is_temporary(error):
         return PermanentProviderError("stt_bad_audio")
-    return TemporaryProviderError("stt_unavailable")
+    return TemporaryProviderError("stt_unavailable", asked_wait(error))
 
 
 class SarvamSpeechToText:

@@ -93,13 +93,23 @@ async def test_429_two_times_then_good(parts: list[Path], waits: list[float]) ->
 
 
 async def test_waits_as_long_as_sarvam_asks(parts: list[Path], waits: list[float]) -> None:
-    server = FakeServer(
-        bad(429, {"Retry-After": "7"}), bad(429, {"Retry-After": "9999"}), good("ok")
-    )
+    server = FakeServer(bad(429, {"Retry-After": "7"}), bad(429, {"Retry-After": "60"}), good("ok"))
 
     await make_stt(server).transcribe(parts[:1], [])
 
     assert waits == [7, 60]
+
+
+async def test_a_long_wait_is_for_later_and_not_for_a_quick_retry(
+    parts: list[Path], waits: list[float]
+) -> None:
+    server = FakeServer(bad(429, {"Retry-After": "61"}), good("ok"))
+
+    with pytest.raises(TemporaryProviderError) as caught:
+        await make_stt(server).transcribe(parts[:1], [])
+
+    assert (len(server.bodies), waits) == (1, [])
+    assert caught.value.retry_after == 61
 
 
 @pytest.mark.parametrize(

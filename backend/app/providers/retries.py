@@ -1,4 +1,8 @@
-"""Quick retries for outside services: at most 3 tries, with a longer wait each time."""
+"""Quick retries for outside services: at most 3 tries, with a longer wait each time.
+
+If a service asks for a long wait, for example because a daily limit is used up, we stop at
+once. Asking again after a minute can't work, and the job has to come back later.
+"""
 
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -24,20 +28,21 @@ def quick_retry(
     is_temporary: Callable[[BaseException], bool],
     asked_wait: Callable[[BaseException], float | None],
 ) -> Callable[[Function], Function]:
-    """Make a decorator that runs a function again when `is_temporary` says it can help.
+    """Make a decorator that runs a function again after a temporary error.
 
     `asked_wait` reads how long the service asks us to wait, if it says so.
     """
 
+    def can_help(error: BaseException) -> bool:
+        return is_temporary(error) and (asked_wait(error) or 0) <= MAX_WAIT_SECONDS
+
     def wait(state: RetryCallState) -> float:
         error = state.outcome.exception() if state.outcome else None
         seconds = asked_wait(error) if error else None
-        if seconds is None:
-            return growing_wait(state)
-        return min(seconds, MAX_WAIT_SECONDS)
+        return growing_wait(state) if seconds is None else seconds
 
     return retry(
-        retry=retry_if_exception(is_temporary),
+        retry=retry_if_exception(can_help),
         stop=stop_after_attempt(MAX_TRIES),
         wait=wait,
         reraise=True,

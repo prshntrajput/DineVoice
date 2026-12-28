@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.core.config import get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, TemporaryProviderError
 from app.core.tracing import create_tracer
 from app.modules.extraction.service import ExtractionResult, ExtractionService
 from app.modules.usage.meter import UsageList, UsageMeter
@@ -176,6 +176,13 @@ def main() -> int:
         reports = asyncio.run(run_all())
     except AppError as error:
         print(f"stopped: {error.code}", file=sys.stderr)
+        if isinstance(error, TemporaryProviderError) and error.retry_after:
+            hours = error.retry_after / 3600
+            print(
+                f"The AI company asks us to wait {hours:.1f} hours. "
+                "Maybe the daily limit is used up.",
+                file=sys.stderr,
+            )
         return 1
 
     print_table(reports)

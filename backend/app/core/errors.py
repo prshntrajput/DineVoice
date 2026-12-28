@@ -17,6 +17,11 @@ class BadAudio(AppError):
 class TemporaryProviderError(AppError):
     """An outside service has a problem now. Try again later."""
 
+    def __init__(self, code: str, retry_after: float | None = None) -> None:
+        super().__init__(code)
+        # Seconds that the service asked us to wait, if it said so.
+        self.retry_after = retry_after
+
 
 class PermanentProviderError(AppError):
     """An outside service refused our call. Trying again does not help."""

@@ -115,6 +115,16 @@ async def test_busy_two_times_then_good(waits: list[float]) -> None:
     assert waits[0] == 7  # as long as Google asks
 
 
+async def test_a_used_up_daily_limit_stops_at_once(waits: list[float]) -> None:
+    google = FakeGoogle(fails(429, "RESOURCE_EXHAUSTED", retryDelay="37049s"), says("{}"))
+
+    with pytest.raises(TemporaryProviderError, match="llm_unavailable") as caught:
+        await make_llm(google).ask("rules", "data", Mood)
+
+    assert (len(google.requests), waits) == (1, [])
+    assert caught.value.retry_after == 37049
+
+
 @pytest.mark.parametrize(
     ("answer", "error_class", "code", "calls"),
     [
