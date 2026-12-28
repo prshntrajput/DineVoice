@@ -22,6 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.core.config import BACKEND_DIR, Settings
 from app.core.db import Database, create_engine
 from app.main import app
+from app.modules.auth.cli import add_user
+from app.modules.auth.models import Role
 from app.providers.s3_storage import create_s3_client
 from tests.conftest import SLOT
 
@@ -118,6 +120,25 @@ async def api(
         httpx.AsyncClient(transport=transport, base_url="https://test/api/v1") as client,
     ):
         yield client
+
+
+def from_ip(ip: str) -> httpx.AsyncClient:
+    """Someone else, somewhere else, with an own cookie jar. Needs the "api" fixture."""
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app, client=(ip, 1), raise_app_exceptions=False),
+        base_url="https://test/api/v1",
+    )
+
+
+async def log_in(client: httpx.AsyncClient, restaurant: str, email: str, role: Role) -> None:
+    """Makes a new user and logs in as this user."""
+    password = await add_user(OWNER_URL, restaurant, email, role)
+    answer = await client.post("/auth/login", json={"email": email, "password": password})
+    assert answer.status_code == 200
+
+
+def error_code(response: httpx.Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
 
 
 @dataclass

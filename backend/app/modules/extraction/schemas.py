@@ -1,8 +1,10 @@
 """The fixed shape of the AI's answer."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import BaseModel, Field
+
+from app.core.text import SafeText
 
 # A fixed list, so the dashboard can count. With free text the AI could write "coffee" one day
 # and "Coffee quality" the next day for the same thing.
@@ -22,25 +24,16 @@ Category = Literal[
 Sentiment = Literal["positive", "negative", "neutral"]
 
 
-def can_be_saved(text: str) -> str:
-    if "\x00" in text:
-        raise ValueError("The text has an empty character that Postgres can't save.")
-    return text
-
-
-Words = Annotated[str, AfterValidator(can_be_saved)]
-
-
 class Observation(BaseModel):
     """One separate point from the customer."""
 
     category: Category
-    aspect: Words = Field(max_length=60)
+    aspect: SafeText = Field(max_length=60)
     sentiment: Sentiment
-    observation: Words = Field(max_length=300)
-    evidence: Words = Field(max_length=500)
+    observation: SafeText = Field(max_length=300)
+    evidence: SafeText = Field(max_length=500)
 
 
 class FeedbackAnalysis(BaseModel):
-    summary: Words = Field(max_length=400)
+    summary: SafeText = Field(max_length=400)
     observations: list[Observation] = Field(max_length=15)

@@ -26,6 +26,7 @@ This project is in progress.
 - [x] Finding and repeating lost jobs
 - [x] Review API for feedback the AI could not read
 - [x] Login for owners and managers
+- [x] Pairing tablets with a one-time code
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
 
@@ -115,6 +116,15 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 - A wrong email and a wrong password give the same answer after the same slow check. So nobody can find out who has an account.
 - A new password ends all other logins at once.
 - The API refuses changes that come from another website, by checking the `Origin` header on every route.
+
+## Connecting a tablet
+
+1. The owner adds a tablet and gets a code like `5HXM-QNPV`. It works once, for 10 minutes.
+2. Someone types the code on the tablet. The tablet gets its own secret cookie and can only send feedback.
+3. If the owner was logged in on that tablet, that login ends. Customers will hold it.
+4. A lost tablet is removed by the owner, and its next upload is refused. Its old feedback stays.
+
+Only owners can add or remove tablets and managers. The API checks the role, and Postgres checks again: even a mistake in our code can't create another owner, or touch another restaurant's people and tablets.
 
 ## Tech
 

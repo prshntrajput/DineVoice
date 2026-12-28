@@ -12,9 +12,12 @@ from app.core.db import Database, create_engine
 from app.core.queue import RedisJobQueue, create_broker
 from app.core.rate_limit import RateLimiter
 from app.dependencies import check_origin
+from app.modules.auth.managers import ManagerService
 from app.modules.auth.passwords import Passwords
+from app.modules.auth.router import managers_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import AuthService
+from app.modules.devices.router import router as devices_router
 from app.modules.devices.service import DeviceService
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.router import router as feedback_router
@@ -34,11 +37,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings.database_url)
     database = Database(engine)
     storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
-    app.state.devices = DeviceService(database)
     broker = create_broker(settings)
     jobs = RedisJobQueue(broker)
     limiter = RateLimiter(settings.redis_url)
-    app.state.auth = AuthService(database, limiter, Passwords())
+    passwords = Passwords()
+    app.state.auth = AuthService(database, limiter, passwords)
+    app.state.managers = ManagerService(database, passwords)
+    app.state.devices = DeviceService(database, limiter)
     app.state.feedback = FeedbackService(database, storage, jobs)
     app.state.reviews = ReviewService(database, jobs)
     yield
@@ -60,5 +65,7 @@ async def live() -> HealthStatus:
 
 
 api.include_router(auth_router)
+api.include_router(managers_router)
+api.include_router(devices_router)
 api.include_router(feedback_router)
 app.include_router(api)

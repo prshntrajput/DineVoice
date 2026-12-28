@@ -8,6 +8,7 @@ from fastapi.security import APIKeyCookie
 from app.core.config import Settings, get_settings
 from app.core.cookies import DEVICE_COOKIE, SESSION_COOKIE
 from app.core.errors import NotAllowed
+from app.modules.auth.managers import ManagerService
 from app.modules.auth.service import AuthService, KnownUser
 from app.modules.devices.service import DeviceService, KnownDevice
 from app.modules.feedback.review import ReviewService
@@ -35,10 +36,21 @@ def get_feedback_service(request: Request) -> FeedbackService:
     return cast(FeedbackService, request.app.state.feedback)
 
 
+def get_client_ip(request: Request) -> str:
+    """Uvicorn puts the real one here, if the request comes from a proxy that it trusts."""
+    return request.client.host if request.client else "unknown"
+
+
+def get_device_service(request: Request) -> DeviceService:
+    return cast(DeviceService, request.app.state.devices)
+
+
+DeviceServiceDep = Annotated[DeviceService, Depends(get_device_service)]
+
+
 async def get_current_device(
-    request: Request, token: Annotated[str | None, Depends(device_cookie)]
+    devices: DeviceServiceDep, token: Annotated[str | None, Depends(device_cookie)]
 ) -> KnownDevice:
-    devices = cast(DeviceService, request.app.state.devices)
     return await devices.recognize(token)
 
 
@@ -59,7 +71,23 @@ async def get_current_user(
     return await auth.recognize(token)
 
 
+def get_manager_service(request: Request) -> ManagerService:
+    return cast(ManagerService, request.app.state.managers)
+
+
 FeedbackServiceDep = Annotated[FeedbackService, Depends(get_feedback_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+ManagerServiceDep = Annotated[ManagerService, Depends(get_manager_service)]
+ClientIp = Annotated[str, Depends(get_client_ip)]
 CurrentUser = Annotated[KnownUser, Depends(get_current_user)]
+
+
+def get_current_owner(user: CurrentUser) -> KnownUser:
+    """Hiding a button in the web app is not security. This is."""
+    if user.role != "owner":
+        raise NotAllowed("only_owner")
+    return user
+
+
+CurrentOwner = Annotated[KnownUser, Depends(get_current_owner)]
 CurrentDevice = Annotated[KnownDevice, Depends(get_current_device)]

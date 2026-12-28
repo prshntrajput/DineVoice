@@ -1,6 +1,7 @@
 """What comes into the login API and what goes out."""
 
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, SecretStr
 
@@ -29,6 +30,16 @@ class LoginInput(BaseModel):
 class PasswordChange(BaseModel):
     old_password: Password
     new_password: NewPassword
+
+
+class NewManager(BaseModel):
+    email: Email
+    password: NewPassword
+
+
+class Manager(BaseModel):
+    id: UUID
+    email: str
 
 
 class Me(BaseModel):

@@ -1,7 +1,9 @@
+from collections.abc import Sequence
 from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as insert_or_skip
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import LoginSession, User
@@ -72,3 +74,35 @@ async def change_password(
         .returning(User.id)
     )
     return changed is not None
+
+
+async def list_managers(session: AsyncSession, restaurant_id: UUID) -> Sequence[User]:
+    found = await session.scalars(
+        select(User)
+        .where(User.restaurant_id == restaurant_id, User.role == "manager")
+        .order_by(User.email)
+    )
+    return found.all()
+
+
+async def add_manager(
+    session: AsyncSession, restaurant_id: UUID, email: str, password_hash: str
+) -> UUID | None:
+    """None means that this email is already used, maybe in another restaurant."""
+    return await session.scalar(
+        insert_or_skip(User)
+        .values(
+            restaurant_id=restaurant_id, email=email, password_hash=password_hash, role="manager"
+        )
+        .on_conflict_do_nothing()
+        .returning(User.id)
+    )
+
+
+async def delete_manager(session: AsyncSession, restaurant_id: UUID, user_id: UUID) -> bool:
+    deleted = await session.scalar(
+        delete(User)
+        .where(User.id == user_id, User.restaurant_id == restaurant_id, User.role == "manager")
+        .returning(User.id)
+    )
+    return deleted is not None

@@ -102,7 +102,6 @@ async def test_a_tablet_of_another_restaurant_is_refused(
 
 async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) -> None:
     """Fails when someone adds a table later and forgets Row Level Security."""
-    known_before_login = {"devices"}
     async with owner.connect() as connection:
         open_tables = await connection.scalars(
             text(
@@ -111,7 +110,7 @@ async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) ->
                 " AND a.attname = 'restaurant_id' AND NOT c.relrowsecurity"
             )
         )
-        assert set(open_tables) == known_before_login
+        assert set(open_tables) == set()
 
 
 @pytest.mark.parametrize(
@@ -122,13 +121,14 @@ async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) ->
         "CREATE TABLE mine (id int)",
         "UPDATE ai_usage SET cost_inr = 0",
         "INSERT INTO devices (restaurant_id, name) VALUES (gen_random_uuid(), 'x')",
+        "UPDATE devices SET restaurant_id = gen_random_uuid()",
         "UPDATE users SET role = 'owner'",
         "UPDATE users SET restaurant_id = gen_random_uuid()",
         "UPDATE sessions SET expires_at = now() + interval '1 year'",
     ],
 )
 async def test_the_app_user_can_not_break_the_wall(database: Database, statement: str) -> None:
-    with pytest.raises(DBAPIError, match="must be owner|permission denied"):
+    with pytest.raises(DBAPIError, match="must be owner|permission denied|row-level security"):
         async with database.before_restaurant_is_known() as session:
             await session.execute(text(statement))
 

@@ -14,12 +14,11 @@ from app.core.config import Settings
 from app.core.cookies import DEVICE_COOKIE, SESSION_COOKIE
 from app.core.db import Database
 from app.core.queue import QUEUE_NAME
-from app.modules.auth.cli import add_user
 from app.modules.devices.cli import add_tablet
 from app.modules.pipeline.service import FeedbackPipeline
 from app.providers.s3_storage import S3Storage
 from app.tables import Feedback, ObservationRow
-from tests.integration.conftest import OWNER_URL
+from tests.integration.conftest import OWNER_URL, error_code, log_in
 from tests.integration.test_pipeline import WORDS, FakeLlm, FakeStt
 
 pytestmark = pytest.mark.anyio
@@ -47,8 +46,7 @@ def body(*points: dict[str, str]) -> dict[str, Any]:
 @pytest.fixture
 async def manager(api: httpx.AsyncClient) -> httpx.AsyncClient:
     """The API client, logged in as a manager of "My Cafe"."""
-    password = await add_user(OWNER_URL, "My Cafe", "me@example.com", "manager")
-    await api.post("/auth/login", json={"email": "me@example.com", "password": password})
+    await log_in(api, "My Cafe", "me@example.com", "manager")
     return api
 
 
@@ -81,10 +79,6 @@ async def read(owner: AsyncEngine) -> tuple[Any, list[Any]]:
         feedback = (await connection.execute(select(Feedback))).one()
         points = (await connection.execute(select(ObservationRow))).all()
     return feedback, list(points)
-
-
-def error_code(response: httpx.Response) -> tuple[int, str]:
-    return response.status_code, response.json()["error"]["code"]
 
 
 async def test_a_manager_corrects_and_the_job_finishes_without_the_ai(

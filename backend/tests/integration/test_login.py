@@ -1,6 +1,7 @@
 """Logging in and out. Real app, Postgres and Redis."""
 
 import asyncio
+import re
 from collections import Counter
 from typing import Any
 
@@ -17,7 +18,7 @@ from app.main import app
 from app.modules.auth.cli import add_user
 from app.modules.auth.passwords import Passwords
 from app.tables import User
-from tests.integration.conftest import OWNER_URL, RestaurantForTest
+from tests.integration.conftest import OWNER_URL, RestaurantForTest, error_code, from_ip, log_in
 
 pytestmark = pytest.mark.anyio
 
@@ -32,17 +33,6 @@ async def password(api: httpx.AsyncClient) -> str:
 
 async def login(client: httpx.AsyncClient, password: str, email: str = EMAIL) -> httpx.Response:
     return await client.post("/auth/login", json={"email": email, "password": password})
-
-
-def from_ip(ip: str) -> httpx.AsyncClient:
-    """Someone else, somewhere else, with an own cookie jar."""
-    return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app, client=(ip, 1)), base_url="https://test/api/v1"
-    )
-
-
-def error_code(response: httpx.Response) -> tuple[int, str]:
-    return response.status_code, response.json()["error"]["code"]
 
 
 async def test_log_in_and_be_known(
@@ -213,21 +203,38 @@ def routes() -> list[tuple[str, str]]:
     return [(method.upper(), path) for path, methods in paths.items() for method in methods]
 
 
-OPEN_TO_ALL = {("GET", "/api/v1/health/live"), ("POST", "/api/v1/auth/login")} | {
-    ("POST", "/api/v1/auth/logout")
+OPEN_TO_ALL = {
+    ("GET", "/api/v1/health/live"),
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/auth/logout"),
+    ("POST", "/api/v1/devices/pair"),
 }
+ONLY_FOR_OWNERS = ("/api/v1/managers", "/api/v1/devices")
+NOBODY = "00000000-0000-0000-0000-000000000000"
 
 
 async def test_every_route_is_protected(api: httpx.AsyncClient) -> None:
     """Fails when someone adds a route later and forgets the login or the origin check."""
-    assert len(routes()) >= 6
+    assert len(routes()) >= 13
     for method, path in routes():
-        url = "https://test" + path.replace("{feedback_id}", "00000000-0000-0000-0000-000000000000")
+        url = "https://test" + re.sub(r"{\w+}", NOBODY, path)
         if (method, path) not in OPEN_TO_ALL:
             assert (await api.request(method, url, json={})).status_code == 401, path
         if method != "GET":
             evil = await api.request(method, url, json={}, headers={"origin": "https://evil"})
             assert error_code(evil) == (403, "wrong_origin"), path
+
+
+async def test_a_manager_can_not_do_what_only_owners_may(api: httpx.AsyncClient) -> None:
+    await log_in(api, "My Cafe", "manager@example.com", "manager")
+    checked = 0
+    for method, path in routes():
+        if path.startswith(ONLY_FOR_OWNERS) and not path.endswith(("/pair", "/me")):
+            url = "https://test" + re.sub(r"{\w+}", NOBODY, path)
+            answer = await api.request(method, url, json={})
+            assert error_code(answer) == (403, "only_owner"), (method, path)
+            checked += 1
+    assert checked == 6
 
 
 async def test_a_restaurant_can_only_change_its_own_users(

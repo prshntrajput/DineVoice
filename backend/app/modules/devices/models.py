@@ -19,5 +19,8 @@ class Device(Base):
     name: Mapped[str] = mapped_column(Text)
     # Only the hash. Someone who steals the database can't pretend to be a tablet.
     token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    # Only while the tablet waits for its code. Using the code empties both.
+    pair_code_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    pair_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
