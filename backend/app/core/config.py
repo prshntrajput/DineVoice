@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     redis_url: RedisDsn = Field(repr=False)
     # Owner of the tables, only for migrations. The API and the worker must never get it.
     migration_database_url: PostgresDsn | None = Field(default=None, repr=False)
+    s3_url: str
+    s3_access_key: SecretStr = Field(min_length=1)
+    s3_secret_key: SecretStr = Field(min_length=1)
+    s3_bucket: str
     sarvam_api_key: SecretStr = Field(min_length=1)
     gemini_api_key: SecretStr = Field(min_length=1)
 
@@ -42,6 +46,8 @@ class Settings(BaseSettings):
     # One line for each AI call: tokens, time and cost. Never the customer's words.
     usage_file: Path = BACKEND_DIR / "usage.jsonl"
 
+    # Far more than two minutes of browser audio needs.
+    max_upload_bytes: int = 5 * 1024 * 1024
     max_recording_seconds: int = 120
     # Sarvam's limit for one request is 30 seconds. We stay a little below.
     max_audio_part_seconds: float = Field(default=28.0, ge=10, lt=30)

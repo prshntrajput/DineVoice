@@ -6,7 +6,13 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
+from app.core.api import set_up_api
 from app.core.config import get_settings
+from app.core.db import Database, create_engine
+from app.modules.devices.service import DeviceService
+from app.modules.feedback.router import router as feedback_router
+from app.modules.feedback.service import FeedbackService
+from app.providers.s3_storage import S3Storage, create_s3_client
 
 
 class HealthStatus(BaseModel):
@@ -15,12 +21,20 @@ class HealthStatus(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Before "yield" runs once at the start, after "yield" runs once at the end."""
     # Read settings now, so a missing one stops the app at start and not at the first request.
-    get_settings()
+    settings = get_settings()
+    engine = create_engine(settings)
+    database = Database(engine)
+    storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
+    app.state.devices = DeviceService(database)
+    app.state.feedback = FeedbackService(database, storage)
     yield
+    await engine.dispose()
 
 
 app = FastAPI(title="DineVoice API", lifespan=lifespan)
+set_up_api(app)
 api = APIRouter(prefix="/api/v1")
 
 
@@ -30,4 +44,5 @@ async def live() -> HealthStatus:
     return HealthStatus(status="ok")
 
 
+api.include_router(feedback_router)
 app.include_router(api)

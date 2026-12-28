@@ -21,9 +21,18 @@ This project is in progress.
 - [x] Speech to text
 - [x] Turning text into observations with an LLM
 - [x] Measuring how correct the AI is
-- [ ] Upload API, database and background jobs
+- [x] Database and upload API
+- [ ] Background jobs that process each recording
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
+
+## How a recording arrives safely
+
+1. The tablet is checked first. Without a valid token, nothing of the file is read.
+2. The upload is counted while it arrives and stopped at 5 MB, whatever its headers say.
+3. The first bytes must belong to a real audio type. The file name is never trusted.
+4. The audio goes to S3 storage, then one row goes to Postgres. If storage is down, the tablet gets a clear "try again".
+5. The tablet makes one ID for each recording. If the Wi-Fi drops and it sends again, even 20 times at once, there is still only one feedback.
 
 ## How speech to text works
 
@@ -57,7 +66,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 
@@ -71,6 +80,15 @@ cd backend
 uv sync
 uv run alembic upgrade head      # makes the tables
 uv run fastapi dev app/main.py    # http://127.0.0.1:8000/api/v1/health/live
+```
+
+Make a tablet token, then send a recording to the API:
+
+```bash
+uv run python -m app.modules.devices.cli "Test Cafe" --menu "paneer tikka, cold coffee"
+
+curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HERE" \
+  -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
 ```
 
 Turn a recording into text:
@@ -93,7 +111,7 @@ uv run python -m evals.run_extraction
 uv run python -m evals.run_extraction --prompt extract_v1 extract_v2 --runs 3
 ```
 
-Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database tests need Docker running, and use their own database:
+Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database and upload tests need Docker running, and use their own database and bucket:
 
 ```bash
 uv run ruff check . && uv run mypy app && uv run pytest

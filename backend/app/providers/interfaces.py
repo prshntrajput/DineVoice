@@ -22,6 +22,12 @@ class SpeechToText(Protocol):
         ...
 
 
+class FileStorage(Protocol):
+    async def save(self, key: str, content: bytes) -> None:
+        """Save a file. Saving the same key again replaces it."""
+        ...
+
+
 @dataclass(frozen=True)
 class LlmAnswer[Shape: BaseModel]:
     """One answer of the LLM. Exactly one of `value` and `problem` is filled."""

@@ -1,15 +1,17 @@
-"""Tests with a real Postgres. Start it first:
+"""Tests with a real Postgres and a real S3. Start them first:
 
 docker compose -f infra/docker-compose.yml up -d --wait
 
-They use their own database, dinevoice_test. Your normal database is never touched.
+They use their own database and their own bucket. Your normal data is never touched.
 """
 
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -18,6 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import BACKEND_DIR, Settings
 from app.core.db import Database, create_engine
+from app.main import app
+from app.providers.s3_storage import create_s3_client
 
 TEST_DATABASE = "dinevoice_test"
 SERVER = "localhost:5432"
@@ -75,6 +79,33 @@ async def app_engine(
 @pytest.fixture
 def database(app_engine: AsyncEngine) -> Database:
     return Database(app_engine)
+
+
+@pytest.fixture
+def bucket() -> Any:
+    """A new and empty bucket of the local S3, with its client."""
+    settings = Settings()  # not get_settings(), because that would keep the wrong DATABASE_URL
+    client = create_s3_client(settings)
+    names = [found["Name"] for found in client.list_buckets()["Buckets"]]
+    if settings.s3_bucket not in names:
+        client.create_bucket(Bucket=settings.s3_bucket)
+    for file in client.list_objects_v2(Bucket=settings.s3_bucket).get("Contents", []):
+        client.delete_object(Bucket=settings.s3_bucket, Key=file["Key"])
+    return client
+
+
+@pytest.fixture
+async def api(
+    owner: AsyncEngine, bucket: Any, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx.AsyncClient]:
+    """The real app with its real start and stop, called without a network."""
+    monkeypatch.setenv("DATABASE_URL", APP_URL)
+    transport = httpx.ASGITransport(app, raise_app_exceptions=False)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as client,
+    ):
+        yield client
 
 
 @dataclass

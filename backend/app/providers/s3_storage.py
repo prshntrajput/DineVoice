@@ -1,0 +1,44 @@
+"""Keeps the audio files. Works with every storage that speaks S3: AWS, Cloudflare R2, SeaweedFS."""
+
+import asyncio
+from typing import Any
+
+import boto3  # type: ignore[import-untyped]
+from botocore.config import Config  # type: ignore[import-untyped]
+from botocore.exceptions import BotoCoreError, ClientError  # type: ignore[import-untyped]
+
+from app.core.config import Settings
+from app.core.errors import TemporaryProviderError
+
+
+def create_s3_client(settings: Settings) -> Any:  # noqa: ANN401 - boto3 builds its classes at run time
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.s3_url,
+        aws_access_key_id=settings.s3_access_key.get_secret_value(),
+        aws_secret_access_key=settings.s3_secret_key.get_secret_value(),
+        region_name="us-east-1",  # needed by the package, ignored by storages with their own URL
+        config=Config(
+            connect_timeout=5,
+            read_timeout=20,
+            retries={"mode": "standard", "total_max_attempts": 3},
+            # Newer checksums that only AWS itself understands for sure.
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
+    )
+
+
+class S3Storage:
+    def __init__(self, client: Any, bucket: str) -> None:  # noqa: ANN401
+        self._client = client
+        self._bucket = bucket
+
+    async def save(self, key: str, content: bytes) -> None:
+        try:
+            # boto3 blocks while it waits, so it runs in a thread and the API can go on.
+            await asyncio.to_thread(
+                self._client.put_object, Bucket=self._bucket, Key=key, Body=content
+            )
+        except (BotoCoreError, ClientError) as error:
+            raise TemporaryProviderError("storage_unavailable") from error

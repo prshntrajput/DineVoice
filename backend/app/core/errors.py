@@ -10,6 +10,22 @@ class AppError(Exception):
         self.code = code
 
 
+class NotPaired(AppError):
+    """We don't know this tablet, or the owner removed it."""
+
+
+class BadInput(AppError):
+    """The request is missing something or has a wrong value."""
+
+
+class FileTooBig(AppError):
+    """The upload is bigger than we accept."""
+
+
+class NotAudio(AppError):
+    """The first bytes of the file don't belong to any audio type we accept."""
+
+
 class BadAudio(AppError):
     """The recording can't be used. Trying again gives the same result."""
 
