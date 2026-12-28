@@ -8,6 +8,7 @@ import re
 from typing import Any, cast
 
 import httpx2
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import (
     ModelAuthenticationError,
     ModelError,
@@ -24,7 +25,11 @@ from app.providers.interfaces import LlmAnswer
 from app.providers.retries import quick_retry
 
 
-def create_llm(settings: Settings, client_args: dict[str, Any] | None = None) -> "LangChainLlm":
+def create_llm(
+    settings: Settings,
+    tracer: BaseCallbackHandler | None = None,
+    client_args: dict[str, Any] | None = None,
+) -> "LangChainLlm":
     """Tests use `client_args` to put a fake server in place of Google."""
     # No temperature here: Gemini 3.5 ignores it.
     chat_model = ChatGoogleGenerativeAI(
@@ -33,6 +38,7 @@ def create_llm(settings: Settings, client_args: dict[str, Any] | None = None) ->
         timeout=30,
         max_output_tokens=4096,
         max_retries=1,  # 1 means "no hidden retries". 0 would mean "Google's default", which is 5.
+        callbacks=[tracer] if tracer else None,
         client_args=client_args,
     )
     return LangChainLlm(chat_model, provider="gemini", model=settings.llm_model)

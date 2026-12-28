@@ -3,6 +3,7 @@
 from sarvamai import AsyncSarvamAI
 
 from app.core.config import Settings
+from app.core.tracing import create_tracer
 from app.modules.extraction.service import ExtractionService
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageLog, UsageMeter
@@ -21,6 +22,5 @@ def create_transcription_service(settings: Settings, usage: UsageLog) -> Transcr
 
 
 def create_extraction_service(settings: Settings, usage: UsageLog) -> ExtractionService:
-    return ExtractionService(
-        create_llm(settings), prompt_version=settings.extraction_prompt, usage=UsageMeter(usage)
-    )
+    llm = create_llm(settings, create_tracer(settings))
+    return ExtractionService(llm, settings.extraction_prompt, UsageMeter(usage))

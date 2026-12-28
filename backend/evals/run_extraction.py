@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.tracing import create_tracer
 from app.modules.extraction.service import ExtractionResult, ExtractionService
 from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import StructuredLlm
@@ -159,7 +160,7 @@ def main() -> int:
     args = parser.parse_args()
 
     examples = [example for example in load_examples() if example.split == args.split]
-    llm = create_llm(settings)
+    llm = create_llm(settings, create_tracer(settings))
     pace = Pace(settings.llm_calls_per_minute)
     print(f"{len(examples)} {args.split} examples, {args.runs} run(s), model {llm.model}")
     unchecked = sum(not example.reviewed for example in examples)

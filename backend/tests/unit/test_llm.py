@@ -48,7 +48,7 @@ class FakeGoogle:
 
 def make_llm(google: FakeGoogle) -> LangChainLlm:
     client_args = {"transport": httpx2.MockTransport(google)}
-    return create_llm(get_settings(), client_args)
+    return create_llm(get_settings(), client_args=client_args)
 
 
 async def test_fills_the_shape_and_counts_tokens() -> None:

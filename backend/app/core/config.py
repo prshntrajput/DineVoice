@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # The file name in extraction/prompts. Change it to go back to an older prompt.
     extraction_prompt: str = "extract_v1"
 
+    # Tracing is off when these are empty.
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_url: str = "https://cloud.langfuse.com"
+
     # One line for each AI call: tokens, time and cost. Never the customer's words.
     usage_file: Path = BACKEND_DIR / "usage.jsonl"
 

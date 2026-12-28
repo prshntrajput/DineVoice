@@ -4,6 +4,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.tracing import trace_labels
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import FeedbackAnalysis
 from app.modules.usage.meter import UsageMeter
@@ -51,7 +52,8 @@ class ExtractionService:
         async with self._usage.measure(
             "extraction", self._llm.provider, self._llm.model, self._prompt_version
         ) as call:
-            answer = await self._llm.ask(self._rules, message, FeedbackAnalysis)
+            with trace_labels(self._prompt_version):
+                answer = await self._llm.ask(self._rules, message, FeedbackAnalysis)
             call.input_tokens = answer.input_tokens
             call.output_tokens = answer.output_tokens
         return answer
