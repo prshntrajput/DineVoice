@@ -14,6 +14,18 @@ class NotPaired(AppError):
     """We don't know this tablet, or the owner removed it."""
 
 
+class NotLoggedIn(AppError):
+    """No login, an old one, or a user who was switched off."""
+
+
+class NotFound(AppError):
+    """It does not exist, or it belongs to another restaurant. We never say which one."""
+
+
+class Conflict(AppError):
+    """Someone else already changed it."""
+
+
 class BadInput(AppError):
     """The request is missing something or has a wrong value."""
 

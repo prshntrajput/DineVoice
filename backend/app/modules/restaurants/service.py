@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.core.db import Database
 from app.modules.restaurants.models import Restaurant
@@ -13,3 +14,16 @@ async def get_menu_words(database: Database, restaurant_id: UUID) -> list[str]:
             select(Restaurant.stt_keyterms).where(Restaurant.id == restaurant_id)
         )
     return words or []
+
+
+async def find_or_add_restaurant(
+    connection: AsyncConnection, name: str, menu: list[str] | None = None
+) -> UUID:
+    """For our small commands. The connection must belong to the owner of the tables."""
+    found = await connection.scalar(select(Restaurant.id).where(Restaurant.name == name).limit(1))
+    if found:
+        return found
+    added = await connection.execute(
+        insert(Restaurant).values(name=name, stt_keyterms=menu or []).returning(Restaurant.id)
+    )
+    return added.scalar_one()

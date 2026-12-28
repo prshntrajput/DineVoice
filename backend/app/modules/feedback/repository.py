@@ -1,10 +1,12 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.feedback.models import Feedback
+from app.modules.feedback.models import Feedback, TranscriptRow
 
 
 async def find_by_submission(
@@ -46,3 +48,45 @@ async def add_once(
         )
         .returning(Feedback.id)
     )
+
+
+@dataclass(frozen=True)
+class FeedbackForReview:
+    status: str
+    created_at: datetime
+    transcript: str | None
+
+
+async def find_for_review(
+    session: AsyncSession, restaurant_id: UUID, feedback_id: UUID
+) -> FeedbackForReview | None:
+    result = await session.execute(
+        select(Feedback.status, Feedback.created_at, TranscriptRow.text)
+        .outerjoin(TranscriptRow, TranscriptRow.feedback_id == Feedback.id)
+        .where(Feedback.id == feedback_id, Feedback.restaurant_id == restaurant_id)
+    )
+    row = result.one_or_none()
+    return FeedbackForReview(row.status, row.created_at, row.text) if row else None
+
+
+async def approve(
+    session: AsyncSession, restaurant_id: UUID, feedback_id: UUID, status: str, summary: str
+) -> bool:
+    """False means that someone else approved it first."""
+    changed = await session.scalar(
+        update(Feedback)
+        .where(
+            Feedback.id == feedback_id,
+            Feedback.restaurant_id == restaurant_id,
+            Feedback.status == "needs_review",
+        )
+        .values(
+            status=status,
+            summary=summary,
+            attempts=0,
+            error_code=None,
+            next_attempt_at=func.now() + timedelta(minutes=1),
+        )
+        .returning(Feedback.id)
+    )
+    return changed is not None

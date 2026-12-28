@@ -6,6 +6,7 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.modules.auth.models import Role
 from app.modules.extraction.schemas import Category, Sentiment
 from app.modules.feedback.models import Source, Status
 
@@ -28,6 +29,7 @@ def test_the_way_back_works_too(migrations: Config) -> None:
         ("ck_observations_sentiment", Sentiment),
         ("ck_observations_source", Source),
         ("ck_feedback_status", Status),
+        ("ck_users_role", Role),
     ],
 )
 async def test_the_database_accepts_the_same_words_as_the_code(

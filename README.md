@@ -24,6 +24,7 @@ This project is in progress.
 - [x] Database and upload API
 - [x] Worker that processes each recording in the background
 - [x] Finding and repeating lost jobs
+- [x] Review API for feedback the AI could not read
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
 
@@ -53,6 +54,15 @@ flowchart TD
 ```
 
 `load` looks at what is already in the database, so after a crash the next attempt continues where the last one stopped.
+
+## When the AI is not sure, a person decides
+
+After 3 wrong AI answers, a feedback is marked `needs_review`. A manager reads the transcript and sends the right points.
+
+- People follow the same rules as the AI: every quote must be in the transcript.
+- The points are saved as `source = human`. The worker then only finishes the job, without a new AI call that could change them.
+- If ten managers approve the same feedback at once, one of them wins. The others get a clear "someone else was faster".
+- A feedback of another restaurant looks the same as one that does not exist.
 
 ## How the worker stays correct
 
@@ -128,6 +138,17 @@ uv run python -m app.modules.devices.cli "Test Cafe" --menu "paneer tikka, cold 
 
 curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HERE" \
   -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
+```
+
+Correct a feedback that is marked `needs_review`. There is no login page yet, so a small command makes a user who is already logged in:
+
+```bash
+uv run python -m app.modules.auth.cli "Test Cafe" manager@example.com
+
+curl -X PUT http://127.0.0.1:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
+  -b "dinevoice_session=PUT_THE_TOKEN_HERE" -H "content-type: application/json" \
+  -d '{"summary": "Cold coffee", "observations": [{"category": "drink_quality", "aspect": "coffee",
+       "sentiment": "negative", "observation": "The coffee was cold.", "evidence": "coffee ठंडी थी"}]}'
 ```
 
 Turn a recording into text:

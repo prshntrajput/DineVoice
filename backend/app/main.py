@@ -10,7 +10,9 @@ from app.core.api import set_up_api
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
 from app.core.queue import RedisJobQueue, create_broker
+from app.modules.auth.service import AuthService
 from app.modules.devices.service import DeviceService
+from app.modules.feedback.review import ReviewService
 from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
 from app.providers.s3_storage import S3Storage, create_s3_client
@@ -30,7 +32,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
     app.state.devices = DeviceService(database)
     broker = create_broker(settings)
-    app.state.feedback = FeedbackService(database, storage, RedisJobQueue(broker))
+    jobs = RedisJobQueue(broker)
+    app.state.auth = AuthService(database)
+    app.state.feedback = FeedbackService(database, storage, jobs)
+    app.state.reviews = ReviewService(database, jobs)
     yield
     await broker.shutdown()
     await engine.dispose()

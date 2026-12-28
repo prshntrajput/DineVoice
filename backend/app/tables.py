@@ -1,6 +1,7 @@
 """Imports every table once. SQLAlchemy and Alembic know only the tables that were imported."""
 
 from app.core.db import Base
+from app.modules.auth.models import LoginSession, User
 from app.modules.devices.models import Device
 from app.modules.feedback.models import Feedback, ObservationRow, TranscriptRow
 from app.modules.restaurants.models import Restaurant
@@ -11,7 +12,9 @@ __all__ = [
     "Base",
     "Device",
     "Feedback",
+    "LoginSession",
     "ObservationRow",
     "Restaurant",
     "TranscriptRow",
+    "User",
 ]

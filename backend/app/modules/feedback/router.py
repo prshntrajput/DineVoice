@@ -1,10 +1,18 @@
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Request
 
 from app.core.api import ErrorAnswer
-from app.dependencies import CurrentDevice, FeedbackServiceDep, SettingsDep
-from app.modules.feedback.schemas import UploadAnswer, UploadFields
+from app.dependencies import (
+    CurrentDevice,
+    CurrentUser,
+    FeedbackServiceDep,
+    ReviewServiceDep,
+    SettingsDep,
+)
+from app.modules.extraction.schemas import FeedbackAnalysis
+from app.modules.feedback.schemas import ReviewAnswer, UploadAnswer, UploadFields
 from app.modules.feedback.upload import read_upload
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
@@ -38,3 +46,15 @@ async def upload_feedback(
         device, fields.client_submission_id, fields.consent_version, audio
     )
     return UploadAnswer(feedback_id=feedback_id)
+
+
+@router.put(
+    "/{feedback_id}/review",
+    responses={status: {"model": ErrorAnswer} for status in (401, 404, 409, 422)},
+)
+async def approve_review(
+    feedback_id: UUID, corrected: FeedbackAnalysis, user: CurrentUser, service: ReviewServiceDep
+) -> ReviewAnswer:
+    """A manager sends the right points for a feedback that the AI could not read."""
+    status = await service.approve(user, feedback_id, corrected)
+    return ReviewAnswer(feedback_id=feedback_id, status=status)

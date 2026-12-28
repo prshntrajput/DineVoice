@@ -15,8 +15,11 @@ from starlette.exceptions import HTTPException
 from app.core.errors import (
     AppError,
     BadInput,
+    Conflict,
     FileTooBig,
     NotAudio,
+    NotFound,
+    NotLoggedIn,
     NotPaired,
     TemporaryProviderError,
 )
@@ -26,6 +29,9 @@ logger = logging.getLogger(__name__)
 # Only here an error gets an HTTP number. The services don't know about HTTP.
 ANSWERS: dict[type[AppError], tuple[int, str]] = {
     NotPaired: (401, "This tablet is not connected to a restaurant."),
+    NotLoggedIn: (401, "Please log in."),
+    NotFound: (404, "We can't find this."),
+    Conflict: (409, "Someone else was faster. Please load it again."),
     FileTooBig: (413, "The recording is too big."),
     NotAudio: (415, "This is not an audio file we can use."),
     BadInput: (422, "The request is not complete or has a wrong value."),

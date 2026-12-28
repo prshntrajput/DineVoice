@@ -7,13 +7,13 @@ import argparse
 import asyncio
 import sys
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
 from app.core.tokens import hash_token, new_token
 from app.modules.devices.models import Device
-from app.modules.restaurants.models import Restaurant
+from app.modules.restaurants.service import find_or_add_restaurant
 
 
 async def add_tablet(database_url: str, restaurant: str, menu: list[str], tablet: str) -> str:
@@ -22,13 +22,7 @@ async def add_tablet(database_url: str, restaurant: str, menu: list[str], tablet
     engine = create_async_engine(database_url)
     try:
         async with engine.begin() as connection:
-            restaurant_id = await connection.scalar(
-                select(Restaurant.id).where(Restaurant.name == restaurant).limit(1)
-            ) or await connection.scalar(
-                insert(Restaurant)
-                .values(name=restaurant, stt_keyterms=menu)
-                .returning(Restaurant.id)
-            )
+            restaurant_id = await find_or_add_restaurant(connection, restaurant, menu)
             await connection.execute(
                 insert(Device).values(
                     restaurant_id=restaurant_id, name=tablet, token_hash=hash_token(token)

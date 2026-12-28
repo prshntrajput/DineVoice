@@ -15,6 +15,14 @@ class UploadFields(BaseModel):
     consent_version: str = Field(pattern=r"^v\d{1,3}$")
 
 
+ReviewStatus = Literal["queued", "done"]
+
+
+class ReviewAnswer(BaseModel):
+    feedback_id: UUID
+    status: ReviewStatus
+
+
 class UploadAnswer(BaseModel):
     feedback_id: UUID
     status: Literal["queued"] = "queued"
