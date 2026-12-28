@@ -34,14 +34,15 @@ const COLORS: Record<Step["name"], string> = {
 
 /** Finds out who this tablet is, then shows the steps for the customer. */
 export function RecordingScreen() {
-  const [tablet, setTablet] = useState<Tablet | "loading" | "not_paired" | "offline">("loading");
+  const [tablet, setTablet] = useState<Tablet | "loading" | StaffProblem>("loading");
 
   const load = useCallback(async () => {
     try {
       setTablet(await getThisTablet());
     } catch (error) {
-      const refused = error instanceof ApiError && error.status === 401;
-      setTablet(refused ? "not_paired" : (getSavedTablet() ?? "offline"));
+      const status = error instanceof ApiError ? error.status : 0;
+      if (status === 401) setTablet("not_paired");
+      else setTablet(getSavedTablet() ?? (status === 0 ? "offline" : "server_down"));
     }
   }, []);
 
@@ -52,9 +53,7 @@ export function RecordingScreen() {
   }, [load]);
 
   if (tablet === "loading") return <main className="min-h-dvh bg-leaf" aria-busy="true" />;
-  if (tablet === "not_paired" || tablet === "offline") {
-    return <ForStaff offline={tablet === "offline"} onRetry={load} />;
-  }
+  if (typeof tablet === "string") return <ForStaff problem={tablet} onRetry={load} />;
   return <CustomerSteps tablet={tablet} onNextCustomer={load} />;
 }
 
@@ -197,32 +196,39 @@ function useStopWhenHidden(step: Step, goToStart: () => void) {
   }, [recorder, goToStart]);
 }
 
-function ForStaff({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {
+const STAFF_PROBLEMS = {
+  not_paired: {
+    title: "This tablet is not connected",
+    help: "The owner can add it in the settings and gets a code for it.",
+  },
+  offline: {
+    title: "No connection",
+    help: "Check the Wi-Fi of this tablet, then try again.",
+  },
+  server_down: {
+    title: "Our server does not answer",
+    help: "The Wi-Fi of this tablet works. Wait a moment, then try again.",
+  },
+};
+
+type StaffProblem = keyof typeof STAFF_PROBLEMS;
+
+function ForStaff({ problem, onRetry }: { problem: StaffProblem; onRetry: () => void }) {
+  const { title, help } = STAFF_PROBLEMS[problem];
+  const look = "mt-8 block w-full rounded-full bg-haldi py-4 text-center text-xl font-bold text-ink";
   return (
     <main className="grid min-h-dvh place-items-center bg-leaf p-6 text-white">
       <div className="w-full max-w-md">
-        <h1 className="text-4xl leading-tight font-bold">
-          {offline ? "No connection" : "This tablet is not connected"}
-        </h1>
-        <p className="mt-3 text-lg">
-          {offline
-            ? "Check the Wi-Fi of this tablet, then try again."
-            : "The owner can add it in the settings and gets a code for it."}
-        </p>
-        {offline ? (
-          <button
-            onClick={onRetry}
-            className="mt-8 w-full rounded-full bg-haldi py-4 text-xl font-bold text-ink"
-          >
-            Try again
-          </button>
-        ) : (
-          <Link
-            href="/pair"
-            className="mt-8 block rounded-full bg-haldi py-4 text-center text-xl font-bold text-ink"
-          >
+        <h1 className="text-4xl leading-tight font-bold">{title}</h1>
+        <p className="mt-3 text-lg">{help}</p>
+        {problem === "not_paired" ? (
+          <Link href="/pair" className={look}>
             Type the code
           </Link>
+        ) : (
+          <button onClick={onRetry} className={look}>
+            Try again
+          </button>
         )}
       </div>
     </main>

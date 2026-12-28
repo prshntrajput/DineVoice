@@ -17,12 +17,19 @@ test("a new tablet asks for its code and then shows the first screen", async ({ 
   await expect(page.getByRole("heading", { name: "How was your food today?" })).toBeVisible();
 });
 
-test("a new tablet without internet says so", async ({ page }) => {
-  const api = await FakeApi.start(page);
-  api.mode = "offline";
-  await page.goto("/record");
-  await expect(page.getByRole("heading", { name: "No connection" })).toBeVisible();
-  api.mode = "ok";
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "How was your food today?" })).toBeVisible();
-});
+const PROBLEMS = [
+  { mode: "offline", title: "No connection" },
+  { mode: "broken", title: "Our server does not answer" }, // then nobody should check the Wi-Fi
+] as const;
+
+for (const { mode, title } of PROBLEMS) {
+  test(`a new tablet says what is wrong: ${mode}`, async ({ page }) => {
+    const api = await FakeApi.start(page);
+    api.mode = mode;
+    await page.goto("/record");
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    api.mode = "ok";
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { name: "How was your food today?" })).toBeVisible();
+  });
+}
