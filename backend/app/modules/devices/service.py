@@ -46,7 +46,7 @@ class DeviceService:
 
     async def describe(self, device: KnownDevice) -> ThisTablet:
         name = await get_name(self._database, device.restaurant_id)
-        return ThisTablet(name=device.name, restaurant=name)
+        return ThisTablet(name=device.name, restaurant=name, restaurant_id=device.restaurant_id)
 
     async def list(self, restaurant_id: UUID) -> list[Tablet]:
         async with self._database.for_restaurant(restaurant_id) as session:

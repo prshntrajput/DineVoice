@@ -35,3 +35,6 @@ class ThisTablet(BaseModel):
 
     name: str
     restaurant: str
+    # The tablet writes this on recordings that wait for the internet. If it is paired with another
+    # restaurant meanwhile, they must not go there.
+    restaurant_id: UUID

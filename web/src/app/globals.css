@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Flat paint colours, like the signboards of Indian restaurants. The screen changes its colour
+   with each step, so the staff can see from far away what a tablet is doing. */
+@theme {
+  --color-leaf: #0f5b3c;
+  --color-beet: #a3123f;
+  --color-haldi: #f5b70a;
+  --color-ink: #10241a;
+  --color-steel: #dde3e4;
+  --color-steel-dark: #a9b5b9;
+  --font-sans: var(--font-anek), sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 4px solid currentColor;
+  outline-offset: 4px;
+}

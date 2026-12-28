@@ -138,8 +138,9 @@ async def test_pair_a_tablet_and_remove_it(boss: httpx.AsyncClient, owner: Async
 
         typed = new["code"].lower().replace("-", " ")  # as people type it
         paired = await pair(tablet, typed)
-        me = {"name": "Table 1", "restaurant": "My Cafe"}
-        assert (paired.status_code, paired.json()) == (200, me)
+        me = paired.json()
+        assert paired.status_code == 200
+        assert (me["name"], me["restaurant"]) == ("Table 1", "My Cafe")
         assert await statuses(boss) == [("Table 1", "paired")]
 
         again = await tablet.get("/devices/me")
@@ -150,6 +151,7 @@ async def test_pair_a_tablet_and_remove_it(boss: httpx.AsyncClient, owner: Async
 
         async with owner.connect() as connection:
             row: Any = (await connection.execute(text("SELECT * FROM devices"))).one()
+        assert me["restaurant_id"] == str(row.restaurant_id)
         assert (row.pair_code_hash, row.pair_expires_at) == (None, None)
         assert tablet.cookies[DEVICE_COOKIE].encode() not in row.token_hash
 

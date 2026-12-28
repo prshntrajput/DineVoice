@@ -27,8 +27,18 @@ This project is in progress.
 - [x] Review API for feedback the AI could not read
 - [x] Login for owners and managers
 - [x] Pairing tablets with a one-time code
-- [ ] Recording screen and owner dashboard
+- [x] Recording screen for the tablet, in Hindi and English
+- [ ] Owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
+
+## The recording screen
+
+The customer sees one big button, a thali. They read a short privacy notice, speak for up to 2 minutes, listen again and send.
+
+- The recording is saved on the tablet before it is sent. If the Wi-Fi is down, the customer still gets a "thank you", and the tablet sends it later, one time.
+- If a customer walks away without sending, the recording is deleted after a minute. The next customer can never hear it.
+- If the tablet is moved to another restaurant, waiting recordings are deleted and not sent there.
+- Chrome records WebM and iPhones record MP4. Both work.
 
 ## How a recording arrives safely
 
@@ -128,11 +138,11 @@ Only owners can add or remove tablets and managers. The API checks the role, and
 
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Next.js, React, TypeScript, Tailwind CSS, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), FFmpeg, Docker, a [Sarvam](https://www.sarvam.ai) API key and a [Gemini](https://aistudio.google.com) API key.
+You need [uv](https://docs.astral.sh/uv/), Node.js 20 or newer, FFmpeg, Docker, a [Sarvam](https://www.sarvam.ai) API key and a [Gemini](https://aistudio.google.com) API key.
 
 ```bash
 cp .env.example backend/.env      # then put your two API keys in backend/.env
@@ -148,9 +158,27 @@ uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 10
 
 # in a third terminal, the timed jobs
 uv run taskiq scheduler app.scheduler:scheduler
+
+# in a fourth terminal, the web app
+cd web
+npm install
+npm run dev                       # http://localhost:3000
 ```
 
-Make a tablet token, then send a recording to the API:
+Connect your browser as a tablet. Until the dashboard is ready, the owner's part goes through the API:
+
+```bash
+uv run python -m app.modules.auth.cli "Test Cafe" owner@example.com    # prints a password
+
+curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
+  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
+curl http://localhost:8000/api/v1/devices -b cookies.txt -H "content-type: application/json" \
+  -d '{"name": "Table 1"}'                                             # prints a code
+```
+
+Then type the code at http://localhost:3000/pair and speak.
+
+You can also send a recording without the web app:
 
 ```bash
 uv run python -m app.modules.devices.cli "Test Cafe" --menu "paneer tikka, cold coffee"
@@ -159,14 +187,9 @@ curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HE
   -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
 ```
 
-Correct a feedback that is marked `needs_review`. First make a user and log in. There is no login page yet:
+Correct a feedback that is marked `needs_review`. Log in as shown above, then:
 
 ```bash
-uv run python -m app.modules.auth.cli "Test Cafe" owner@example.com
-
-curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
-  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
-
 curl -X PUT http://localhost:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
   -b cookies.txt -H "content-type: application/json" \
   -d '{"summary": "Cold coffee", "observations": [{"category": "drink_quality", "aspect": "coffee",
@@ -198,3 +221,13 @@ Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. 
 ```bash
 uv run ruff check . && uv run mypy app && uv run pytest
 ```
+
+Check the web app. The tests open a real browser with a made-up API and a made-up microphone:
+
+```bash
+npm run lint && npm run typecheck
+npx playwright install chromium   # only the first time
+npm test
+```
+
+After a change in the API, `npm run types` makes the TypeScript types again.
