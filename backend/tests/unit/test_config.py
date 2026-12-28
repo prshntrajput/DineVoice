@@ -11,7 +11,7 @@ def test_reads_settings_from_environment() -> None:
     assert settings.redis_url.host == "localhost"
 
 
-@pytest.mark.parametrize("name", ["DATABASE_URL", "REDIS_URL", "SARVAM_API_KEY"])
+@pytest.mark.parametrize("name", ["DATABASE_URL", "REDIS_URL", "SARVAM_API_KEY", "GEMINI_API_KEY"])
 def test_missing_setting_is_an_error(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.delenv(name)
 

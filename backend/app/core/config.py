@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     database_url: PostgresDsn = Field(repr=False)
     redis_url: RedisDsn = Field(repr=False)
     sarvam_api_key: SecretStr = Field(min_length=1)
+    gemini_api_key: SecretStr = Field(min_length=1)
+
+    llm_model: str = "gemini-3.5-flash-lite"
+    # The file name in extraction/prompts. Change it to go back to an older prompt.
+    extraction_prompt: str = "extract_v1"
 
     max_recording_seconds: int = 120
     # Sarvam's limit for one request is 30 seconds. We stay a little below.

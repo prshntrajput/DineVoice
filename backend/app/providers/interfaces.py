@@ -1,5 +1,6 @@
 """What we need from outside services, without naming any company."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -15,4 +16,22 @@ class Transcript(BaseModel):
 class SpeechToText(Protocol):
     async def transcribe(self, parts: list[Path], keyterms: list[str]) -> Transcript:
         """Turn the audio parts into one text, in the same order."""
+        ...
+
+
+@dataclass(frozen=True)
+class LlmAnswer[Shape: BaseModel]:
+    """One answer of the LLM. Exactly one of `value` and `problem` is filled."""
+
+    value: Shape | None
+    problem: str | None  # why the answer did not fit the shape
+    input_tokens: int
+    output_tokens: int
+
+
+class StructuredLlm(Protocol):
+    async def ask[Shape: BaseModel](
+        self, rules: str, data: str, shape: type[Shape]
+    ) -> LlmAnswer[Shape]:
+        """Ask the LLM to fill `shape`. `rules` are ours, `data` can come from a customer."""
         ...

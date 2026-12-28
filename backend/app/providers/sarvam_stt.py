@@ -6,20 +6,10 @@ from pathlib import Path
 import httpx
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
-from tenacity import (
-    RetryCallState,
-    retry,
-    retry_if_exception,
-    stop_after_attempt,
-    wait_random_exponential,
-)
 
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
 from app.providers.interfaces import Transcript
-
-MAX_WAIT_SECONDS = 60.0
-
-growing_wait = wait_random_exponential(multiplier=1, max=20)
+from app.providers.retries import quick_retry
 
 
 def is_temporary(error: BaseException) -> bool:
@@ -28,15 +18,13 @@ def is_temporary(error: BaseException) -> bool:
     return isinstance(error, httpx.TransportError)
 
 
-def wait_time(state: RetryCallState) -> float:
-    """Wait as long as Sarvam asks. If it does not say, wait longer after each failure."""
-    error = state.outcome.exception() if state.outcome else None
-    if isinstance(error, ApiError):
-        headers = {name.lower(): value for name, value in (error.headers or {}).items()}
-        seconds = headers.get("retry-after", "")
-        if seconds.isdecimal():
-            return min(float(seconds), MAX_WAIT_SECONDS)
-    return growing_wait(state)
+def asked_wait(error: BaseException) -> float | None:
+    """Sarvam can say how long to wait, in the Retry-After header."""
+    if not isinstance(error, ApiError):
+        return None
+    headers = {name.lower(): value for name, value in (error.headers or {}).items()}
+    seconds = headers.get("retry-after", "")
+    return float(seconds) if seconds.isdecimal() else None
 
 
 def to_our_error(error: ApiError | httpx.TransportError) -> AppError:
@@ -66,12 +54,7 @@ class SarvamSpeechToText:
         # The language comes from the first part where someone speaks.
         return spoken[0].model_copy(update={"text": " ".join(result.text for result in spoken)})
 
-    @retry(
-        retry=retry_if_exception(is_temporary),
-        stop=stop_after_attempt(3),
-        wait=wait_time,
-        reraise=True,
-    )
+    @quick_retry(is_temporary, asked_wait)
     async def _transcribe_part(self, part: Path, keyterms: list[str]) -> Transcript:
         sound = await asyncio.to_thread(part.read_bytes)
         response = await self._client.speech_to_text.transcribe(

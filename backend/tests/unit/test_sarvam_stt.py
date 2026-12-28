@@ -1,6 +1,5 @@
 """The real Sarvam package talks to a fake server here. No internet, no cost."""
 
-import asyncio
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from sarvamai import AsyncSarvamAI
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
 from app.providers.sarvam_stt import SarvamSpeechToText
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("waits")]
 
 Answer = httpx.Response | Exception
 
@@ -48,20 +47,6 @@ def parts(tmp_path: Path) -> list[Path]:
     for file in files:
         file.write_bytes(file.name.encode())
     return files
-
-
-@pytest.fixture(autouse=True)
-def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """Write down each wait and skip it, so the tests stay fast."""
-    seconds: list[float] = []
-    real_sleep = asyncio.sleep
-
-    async def fake_sleep(delay: float) -> None:
-        seconds.append(delay)
-        await real_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
-    return seconds
 
 
 async def test_joins_parts_in_order(parts: list[Path]) -> None:
