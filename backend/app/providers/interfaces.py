@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -25,6 +26,14 @@ class SpeechToText(Protocol):
 class FileStorage(Protocol):
     async def save(self, key: str, content: bytes) -> None:
         """Save a file. Saving the same key again replaces it."""
+        ...
+
+    async def load(self, key: str) -> bytes: ...
+
+
+class JobQueue(Protocol):
+    async def add_feedback(self, restaurant_id: UUID, feedback_id: UUID) -> None:
+        """Ask a worker to process this feedback."""
         ...
 
 

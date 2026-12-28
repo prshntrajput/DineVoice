@@ -1,8 +1,8 @@
-"""Tests with a real Postgres and a real S3. Start them first:
+"""Tests with a real Postgres, S3 and Redis. Start them first:
 
 docker compose -f infra/docker-compose.yml up -d --wait
 
-They use their own database and their own bucket. Your normal data is never touched.
+They use their own database, bucket and Redis number. Your normal data is never touched.
 """
 
 import asyncio
@@ -15,11 +15,13 @@ import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import BACKEND_DIR, Settings
 from app.core.db import Database, create_engine
+from app.core.queue import QUEUE_NAME
 from app.main import app
 from app.providers.s3_storage import create_s3_client
 
@@ -95,8 +97,17 @@ def bucket() -> Any:
 
 
 @pytest.fixture
+async def redis() -> AsyncIterator[Redis]:
+    """An empty job queue."""
+    client = Redis.from_url(str(Settings().redis_url))
+    await client.delete(QUEUE_NAME)
+    yield client
+    await client.aclose()
+
+
+@pytest.fixture
 async def api(
-    owner: AsyncEngine, bucket: Any, monkeypatch: pytest.MonkeyPatch
+    owner: AsyncEngine, bucket: Any, redis: Redis, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[httpx.AsyncClient]:
     """The real app with its real start and stop, called without a network."""
     monkeypatch.setenv("DATABASE_URL", APP_URL)

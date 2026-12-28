@@ -35,7 +35,7 @@ class TemporaryProviderError(AppError):
 
     def __init__(self, code: str, retry_after: float | None = None) -> None:
         super().__init__(code)
-        # Seconds that the service asked us to wait, if it said so.
+        # Wait at least this many seconds, if we know it. Often the service itself tells us.
         self.retry_after = retry_after
 
 

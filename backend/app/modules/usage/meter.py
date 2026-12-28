@@ -10,7 +10,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
+from uuid import UUID
 
+from sqlalchemy import insert
+
+from app.core.db import Database
+from app.modules.usage.models import AiUsage
 from app.modules.usage.prices import find_price
 
 
@@ -61,6 +66,24 @@ class UsageFile(UsageList):
     def _add_line(self, line: str) -> None:
         with self._path.open("a", encoding="utf-8") as file:
             file.write(line + "\n")
+
+
+class UsageTable:
+    """Saves the calls for one feedback in the database."""
+
+    def __init__(self, database: Database, restaurant_id: UUID, feedback_id: UUID) -> None:
+        self._database = database
+        self._restaurant_id = restaurant_id
+        self._feedback_id = feedback_id
+
+    async def save(self, call: AiCall) -> None:
+        values = asdict(call) | {"audio_seconds": Decimal(str(round(call.audio_seconds, 2)))}
+        async with self._database.for_restaurant(self._restaurant_id) as session:
+            await session.execute(
+                insert(AiUsage)
+                .values(restaurant_id=self._restaurant_id, feedback_id=self._feedback_id, **values)
+                .inline()  # no RETURNING, we don't need the new ID
+            )
 
 
 class UsageMeter:

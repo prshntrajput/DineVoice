@@ -8,7 +8,7 @@ from botocore.config import Config  # type: ignore[import-untyped]
 from botocore.exceptions import BotoCoreError, ClientError  # type: ignore[import-untyped]
 
 from app.core.config import Settings
-from app.core.errors import TemporaryProviderError
+from app.core.errors import PermanentProviderError, TemporaryProviderError
 
 
 def create_s3_client(settings: Settings) -> Any:  # noqa: ANN401 - boto3 builds its classes at run time
@@ -42,3 +42,17 @@ class S3Storage:
             )
         except (BotoCoreError, ClientError) as error:
             raise TemporaryProviderError("storage_unavailable") from error
+
+    async def load(self, key: str) -> bytes:
+        try:
+            return await asyncio.to_thread(self._read, key)
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "NoSuchKey":
+                raise PermanentProviderError("audio_missing") from error
+            raise TemporaryProviderError("storage_unavailable") from error
+        except BotoCoreError as error:
+            raise TemporaryProviderError("storage_unavailable") from error
+
+    def _read(self, key: str) -> bytes:
+        content: bytes = self._client.get_object(Bucket=self._bucket, Key=key)["Body"].read()
+        return content

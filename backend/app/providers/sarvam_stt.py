@@ -32,7 +32,8 @@ def to_our_error(error: ApiError | httpx.TransportError) -> AppError:
     if status in {401, 403}:
         return PermanentProviderError("stt_auth")
     if status == 402:
-        return TemporaryProviderError("stt_no_credits")
+        # Someone has to add money first, so an early try is useless.
+        return TemporaryProviderError("stt_no_credits", retry_after=3600)
     if status is not None and 400 <= status < 500 and not is_temporary(error):
         return PermanentProviderError("stt_bad_audio")
     return TemporaryProviderError("stt_unavailable", asked_wait(error))

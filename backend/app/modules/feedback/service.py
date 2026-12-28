@@ -1,19 +1,23 @@
-"""Saves a new recording: first the audio, then the row."""
+"""Saves a new recording: first the audio, then the row, then a job for the worker."""
 
+import logging
 from uuid import UUID
 
 from app.core.db import Database
-from app.core.errors import NotAudio
+from app.core.errors import NotAudio, TemporaryProviderError
 from app.modules.devices.service import KnownDevice
 from app.modules.feedback import repository
 from app.modules.feedback.file_type import is_audio
-from app.providers.interfaces import FileStorage
+from app.providers.interfaces import FileStorage, JobQueue
+
+logger = logging.getLogger(__name__)
 
 
 class FeedbackService:
-    def __init__(self, database: Database, storage: FileStorage) -> None:
+    def __init__(self, database: Database, storage: FileStorage, jobs: JobQueue) -> None:
         self._database = database
         self._storage = storage
+        self._jobs = jobs
 
     async def save_recording(
         self,
@@ -45,11 +49,23 @@ class FeedbackService:
                 audio_key=audio_key,
                 consent_version=consent_version,
             )
-        # None = the same recording came a second time and was a little faster.
-        feedback_id = added or await self._find(device.restaurant_id, client_submission_id)
+        if added:
+            await self._ask_for_processing(device.restaurant_id, added)
+            return added
+
+        # The same recording came a second time and was a little faster.
+        feedback_id = await self._find(device.restaurant_id, client_submission_id)
         if feedback_id is None:
             raise RuntimeError("Postgres refused the row as a copy, but the first one is missing")
         return feedback_id
+
+    async def _ask_for_processing(self, restaurant_id: UUID, feedback_id: UUID) -> None:
+        try:
+            await self._jobs.add_feedback(restaurant_id, feedback_id)
+        except TemporaryProviderError as error:
+            # The recording is safe in Postgres and waits there as "queued". So the customer
+            # still gets a "thank you", and the job is added later.
+            logger.warning("job not added: code=%s feedback_id=%s", error.code, feedback_id)
 
     async def _find(self, restaurant_id: UUID, client_submission_id: UUID) -> UUID | None:
         async with self._database.for_restaurant(restaurant_id) as session:

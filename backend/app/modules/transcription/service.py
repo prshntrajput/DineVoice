@@ -1,6 +1,7 @@
 """One recording goes in, one text comes out."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,9 @@ from app.providers.interfaces import SpeechToText, Transcript
 
 EXTRA_SECONDS = 5  # slow browsers stop a little late
 MIN_SOUND_SECONDS = 1.0
+
+# FFmpeg uses a lot of CPU. Two threads mean: never more than two at the same time.
+FFMPEG_THREADS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ffmpeg")
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,9 @@ class TranscriptionService:
         # "with" deletes the folder at the end, also when something fails.
         with TemporaryDirectory(prefix="dinevoice-") as folder:
             # FFmpeg blocks, so it runs in a thread and other jobs can go on.
-            prepared = await asyncio.to_thread(self._prepare, recording, Path(folder))
+            prepared = await asyncio.get_running_loop().run_in_executor(
+                FFMPEG_THREADS, self._prepare, recording, Path(folder)
+            )
             async with self._usage.measure(
                 "transcription", self._stt.provider, self._stt.model
             ) as call:

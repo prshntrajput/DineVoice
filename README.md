@@ -22,7 +22,8 @@ This project is in progress.
 - [x] Turning text into observations with an LLM
 - [x] Measuring how correct the AI is
 - [x] Database and upload API
-- [ ] Background jobs that process each recording
+- [x] Worker that processes each recording in the background
+- [ ] Finding and repeating lost jobs
 - [ ] Recording screen and owner dashboard
 - [ ] Assistant that answers the owner's questions from real feedback
 
@@ -33,6 +34,15 @@ This project is in progress.
 3. The first bytes must belong to a real audio type. The file name is never trusted.
 4. The audio goes to S3 storage, then one row goes to Postgres. If storage is down, the tablet gets a clear "try again".
 5. The tablet makes one ID for each recording. If the Wi-Fi drops and it sends again, even 20 times at once, there is still only one feedback.
+
+## How the worker stays correct
+
+- The customer gets an answer in a moment. Speech to text and the LLM run later, in a worker that takes jobs from Redis.
+- A worker claims a feedback with one SQL statement and gets a secret lock token for 10 minutes. If 20 workers get the same job, only one does it.
+- Every save checks the token. A slow worker that lost its lock can't write over the new result.
+- The transcript is saved as soon as it exists, so a crash after that never pays for speech to text twice.
+- If a service is down, the feedback waits 1, 5, 15 and then 60 minutes, or as long as the service asks. After 5 attempts it is marked as failed.
+- No database connection is held while waiting for an AI service.
 
 ## How speech to text works
 
@@ -66,7 +76,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 
 ## Tech
 
-Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
+Python 3.13, FastAPI, Pydantic, LangChain, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, mypy (strict) and ruff.
 
 ## Run it
 
@@ -80,6 +90,9 @@ cd backend
 uv sync
 uv run alembic upgrade head      # makes the tables
 uv run fastapi dev app/main.py    # http://127.0.0.1:8000/api/v1/health/live
+
+# in a second terminal, the worker
+uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 10
 ```
 
 Make a tablet token, then send a recording to the API:

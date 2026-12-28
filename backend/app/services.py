@@ -1,20 +1,27 @@
-"""Connects our services with the real Sarvam and the real LLM."""
+"""Connects our services with the real Sarvam, the real LLM and the real storage."""
 
 from sarvamai import AsyncSarvamAI
 
 from app.core.config import Settings
+from app.core.db import Database
 from app.core.tracing import create_tracer
 from app.modules.extraction.service import ExtractionService
+from app.modules.pipeline.service import FeedbackPipeline
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageLog, UsageMeter
 from app.providers.llm import create_llm
+from app.providers.s3_storage import S3Storage, create_s3_client
 from app.providers.sarvam_stt import SarvamSpeechToText
 
 
-def create_transcription_service(settings: Settings, usage: UsageLog) -> TranscriptionService:
+def create_speech_to_text(settings: Settings) -> SarvamSpeechToText:
     client = AsyncSarvamAI(api_subscription_key=settings.sarvam_api_key.get_secret_value())
+    return SarvamSpeechToText(client)
+
+
+def create_transcription_service(settings: Settings, usage: UsageLog) -> TranscriptionService:
     return TranscriptionService(
-        SarvamSpeechToText(client),
+        create_speech_to_text(settings),
         max_recording_seconds=settings.max_recording_seconds,
         max_part_seconds=settings.max_audio_part_seconds,
         usage=UsageMeter(usage),
@@ -24,3 +31,13 @@ def create_transcription_service(settings: Settings, usage: UsageLog) -> Transcr
 def create_extraction_service(settings: Settings, usage: UsageLog) -> ExtractionService:
     llm = create_llm(settings, create_tracer(settings))
     return ExtractionService(llm, settings.extraction_prompt, UsageMeter(usage))
+
+
+def create_pipeline(settings: Settings, database: Database) -> FeedbackPipeline:
+    return FeedbackPipeline(
+        database,
+        storage=S3Storage(create_s3_client(settings), settings.s3_bucket),
+        stt=create_speech_to_text(settings),
+        llm=create_llm(settings, create_tracer(settings)),
+        settings=settings,
+    )

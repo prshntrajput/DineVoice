@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.core.api import set_up_api
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
+from app.core.queue import RedisJobQueue, create_broker
 from app.modules.devices.service import DeviceService
 from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
@@ -28,8 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     database = Database(engine)
     storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
     app.state.devices = DeviceService(database)
-    app.state.feedback = FeedbackService(database, storage)
+    broker = create_broker(settings)
+    app.state.feedback = FeedbackService(database, storage, RedisJobQueue(broker))
     yield
+    await broker.shutdown()
     await engine.dispose()
 
 

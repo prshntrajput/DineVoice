@@ -1,17 +1,21 @@
 """POST /feedback with the real app, a real Postgres and a real S3."""
 
 import asyncio
+import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from redis.asyncio import Redis
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings, get_settings
+from app.core.queue import PROCESS_FEEDBACK, QUEUE_NAME, RedisJobQueue, create_broker
 from app.dependencies import DEVICE_COOKIE
 from app.main import app
 from app.modules.devices.cli import add_tablet
@@ -214,7 +218,7 @@ async def test_storage_down_then_the_tablet_tries_again(
     working: FeedbackService = app.state.feedback
     monkeypatch.setenv("S3_URL", "http://localhost:1")
     broken_storage = S3Storage(create_s3_client(Settings()), "any")
-    app.state.feedback = FeedbackService(working._database, broken_storage)
+    app.state.feedback = FeedbackService(working._database, broken_storage, working._jobs)
 
     answer = await send(tablet, submission=submission)
     assert error_code(answer) == (503, "storage_unavailable")
@@ -222,6 +226,37 @@ async def test_storage_down_then_the_tablet_tries_again(
 
     app.state.feedback = working
     assert (await send(tablet, submission=submission)).status_code == 202
+
+
+async def test_a_new_recording_adds_exactly_one_job(
+    tablet: httpx.AsyncClient, redis: Redis
+) -> None:
+    submission = uuid4()
+    feedback_id = (await send(tablet, submission=submission)).json()["feedback_id"]
+    await send(tablet, submission=submission)  # the repeat needs no second job
+
+    jobs = [json.loads(job) for job in await redis.lrange(QUEUE_NAME, 0, -1)]
+    assert [(job["task_name"], job["args"][1]) for job in jobs] == [(PROCESS_FEEDBACK, feedback_id)]
+
+
+async def test_redis_down_does_not_stop_the_customer(
+    tablet: httpx.AsyncClient,
+    owner: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:1/0")
+    working: FeedbackService = app.state.feedback
+    broken_queue = RedisJobQueue(create_broker(Settings()))
+    app.state.feedback = FeedbackService(working._database, working._storage, broken_queue)
+
+    started = time.perf_counter()
+    response = await send(tablet)
+
+    assert response.status_code == 202
+    assert time.perf_counter() - started < 3
+    assert await count_rows(owner) == 1
+    assert "queue_unavailable" in caplog.text
 
 
 async def test_an_unknown_error_shows_no_details(
