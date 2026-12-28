@@ -1,0 +1,54 @@
+# Local services only, not for production.
+# The "dev" passwords are only for your own computer.
+name: dinevoice
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: dinevoice
+      # Owner of the tables, used only for migrations. The app logs in as app_user.
+      POSTGRES_USER: dinevoice_owner
+      POSTGRES_PASSWORD: dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dinevoice_owner", "-d", "dinevoice"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # No volume on purpose: Redis can be lost without losing feedback.
+  redis:
+    image: redis:8.12-trixie
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # SeaweedFS speaks the same language (API) as Amazon S3.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: dev-access-key
+      AWS_SECRET_ACCESS_KEY: dev-secret-key
+      S3_BUCKET: dinevoice-audio
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
+  s3_data:

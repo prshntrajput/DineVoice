@@ -1,0 +1,40 @@
+# secrets: never in git
+.env
+.env.*
+!.env.example
+
+# private notes, only on this computer
+/docs/
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# recordings are personal data
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.ogg
+*.opus
+*.webm
+*.aac
+*.amr
+*.3gp
+
+# computer and editor files
+.DS_Store
+.vscode/
+.idea/
