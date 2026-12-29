@@ -1,38 +1,41 @@
 "use client";
 
 import {
+  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
-  useQuery,
 } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { getMe, logOut } from "@/features/auth/api";
+import { logOut } from "@/features/auth/api";
+import { useMe } from "@/features/auth/useMe";
 import { ApiError } from "@/lib/api/client";
 import { problemText } from "@/lib/api/problems";
 import { Button, ProblemNote } from "@/lib/ui";
 
-const PAGES = [{ href: "/dashboard/feedback", name: "Feedback" }];
+const PAGES = [
+  { href: "/dashboard/feedback", name: "Feedback" },
+  { href: "/dashboard/settings", name: "Settings" },
+];
 
 /** Everything inside can load data. When the login has ended, any answer leads to the login. */
 export function DashboardFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        queryCache: new QueryCache({
-          onError: (error) => {
-            if (isStatus(error, 401)) router.replace("/login");
-          },
-        }),
-        defaultOptions: {
-          // Asking again helps when the internet is bad, but not when the API says no.
-          queries: { retry: (tries, error) => tries < 2 && !isRefusal(error) },
-        },
-      }),
-  );
+  const [client] = useState(() => {
+    const onError = (error: unknown) => {
+      if (isStatus(error, 401)) router.replace("/login");
+    };
+    return new QueryClient({
+      queryCache: new QueryCache({ onError }), // loading something
+      mutationCache: new MutationCache({ onError }), // changing something
+      defaultOptions: {
+        // Asking again helps when the internet is bad, but not when the API says no.
+        queries: { retry: (tries, error) => tries < 2 && !isRefusal(error) },
+      },
+    });
+  });
   return (
     <QueryClientProvider client={client}>
       <Frame>{children}</Frame>
@@ -43,7 +46,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
 function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  const me = useMe();
   const [problem, setProblem] = useState("");
 
   async function leave() {

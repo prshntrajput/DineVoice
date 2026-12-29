@@ -29,7 +29,8 @@ This project is in progress.
 - [x] Pairing tablets with a one-time code
 - [x] Recording screen for the tablet, in Hindi and English
 - [x] Dashboard: feedback list, and one feedback with its proof
-- [ ] Dashboard: settings, corrections, and trends
+- [x] Settings: tablets, managers and menu words
+- [ ] Dashboard: corrections and trends
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -181,16 +182,11 @@ Make the first owner, then log in at http://localhost:3000:
 uv run python -m app.modules.auth.cli "Test Cafe" owner@example.com    # prints a password
 ```
 
-Connect your browser as a tablet. Until the settings page is ready, the code comes from the API:
+Then connect a tablet. A private window of your browser works too:
 
-```bash
-curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
-  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
-curl http://localhost:8000/api/v1/devices -b cookies.txt -H "content-type: application/json" \
-  -d '{"name": "Table 1"}'                                             # prints a code
-```
-
-Then type the code at http://localhost:3000/pair and speak.
+1. Open **Settings**, add a tablet and copy its code.
+2. In the private window, open http://localhost:3000/pair, type the code and speak. A normal window would log you out, because a tablet for customers must not stay logged in as the owner.
+3. The feedback appears in the dashboard after some seconds.
 
 You can also send a recording without the web app:
 
@@ -201,9 +197,12 @@ curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HE
   -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
 ```
 
-Correct a feedback that is marked `needs_review`. Log in as shown above, then:
+Correct a feedback that is marked `needs_review`:
 
 ```bash
+curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
+  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
+
 curl -X PUT http://localhost:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
   -b cookies.txt -H "content-type: application/json" \
   -d '{"summary": "Cold coffee", "observations": [{"category": "drink_quality", "aspect": "coffee",

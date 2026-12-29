@@ -47,9 +47,15 @@ export const COFFEE: Detail = {
 /** The owner's side of our API, made up. It remembers what the page sent. */
 export class FakeDashboard {
   loggedIn = true;
+  role: Schemas["Me"]["role"] = "owner";
   feedback: Detail[] = [COFFEE];
+  tablets: Schemas["Tablet"][] = [{ id: "t1", name: "Table 1", status: "paired" }];
+  managers: Schemas["Manager"][] = [{ id: "m1", email: "asha@example.com" }];
+  menuWords = ["ghee", "kadhi"];
   /** Every request, like "GET /feedback?sentiment=negative". */
   asked: string[] = [];
+  /** The last thing that a form sent. */
+  sent: unknown = null;
 
   static async start(page: Page): Promise<FakeDashboard> {
     const api = new FakeDashboard();
@@ -63,6 +69,7 @@ export class FakeDashboard {
     const path = url.pathname.replace("/api/v1", "");
     const call = `${request.method()} ${path}`;
     this.asked.push(call + url.search);
+    if (request.postData()) this.sent = request.postDataJSON();
 
     if (call === "POST /auth/login") {
       const { password } = request.postDataJSON() as { password: string };
@@ -74,15 +81,28 @@ export class FakeDashboard {
       return route.fulfill({ status: 204 });
     }
     if (!this.loggedIn) return refuse(route, 401, "not_logged_in");
+    if (call === "POST /auth/password") {
+      const { old_password } = this.sent as Schemas["PasswordChange"];
+      if (old_password !== "right password") return refuse(route, 422, "wrong_password");
+      return route.fulfill({ status: 204 });
+    }
     if (path.startsWith("/auth/")) {
       return route.fulfill({
-        json: { email: "owner@example.com", role: "owner", restaurant: "Test Cafe" },
+        json: { email: "owner@example.com", role: this.role, restaurant: "Test Cafe" },
       });
+    }
+    if (path.startsWith("/devices") || path.startsWith("/managers")) {
+      if (this.role !== "owner") return refuse(route, 403, "only_owner");
+      return path.startsWith("/devices") ? this.aboutTablets(route) : this.aboutManagers(route);
     }
     if (call === "GET /restaurant") {
       return route.fulfill({
-        json: { name: "Test Cafe", timezone: "Asia/Kolkata", menu_words: [] },
+        json: { name: "Test Cafe", timezone: "Asia/Kolkata", menu_words: this.menuWords },
       });
+    }
+    if (call === "PUT /restaurant/menu-words") {
+      this.menuWords = (this.sent as Schemas["MenuWords"]).words;
+      return route.fulfill({ status: 204 });
     }
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
     if (path.endsWith("/audio")) {
@@ -90,6 +110,38 @@ export class FakeDashboard {
     }
     const found = this.feedback.find(({ id }) => path === `/feedback/${id}`);
     return found ? route.fulfill({ json: found }) : refuse(route, 404, "feedback_not_found");
+  }
+
+  private aboutTablets(route: Route): Promise<void> {
+    const method = route.request().method();
+    if (method === "POST") {
+      const { name } = this.sent as Schemas["NewTablet"];
+      this.tablets.push({ id: "t2", name, status: "waiting" });
+      return route.fulfill({
+        status: 201,
+        json: { id: "t2", code: "5HXM-QNPV", works_for_minutes: 10 },
+      });
+    }
+    if (method === "DELETE") {
+      this.tablets = this.tablets.filter(({ id }) => !route.request().url().endsWith(id));
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: this.tablets });
+  }
+
+  private aboutManagers(route: Route): Promise<void> {
+    const method = route.request().method();
+    if (method === "POST") {
+      const { email } = this.sent as Schemas["NewManager"];
+      if (this.managers.some((one) => one.email === email)) return refuse(route, 409, "email_taken");
+      this.managers.push({ id: "m2", email });
+      return route.fulfill({ status: 201, json: { id: "m2", email } });
+    }
+    if (method === "DELETE") {
+      this.managers = this.managers.filter(({ id }) => !route.request().url().endsWith(id));
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: this.managers });
   }
 
   /** Two on each page. The cursor is simply the place in the list. */

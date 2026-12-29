@@ -75,18 +75,23 @@ type ButtonProps = {
   children: ReactNode;
   onClick?: () => void;
   busy?: boolean;
-  look?: "main" | "quiet";
+  look?: "main" | "quiet" | "danger";
+};
+
+const BUTTON_COLORS = {
+  main: "bg-leaf text-white",
+  quiet: "border-2 border-ink",
+  danger: "bg-beet text-white",
 };
 
 /** Without onClick, it sends the form around it. */
 export function Button({ children, onClick, busy = false, look = "main" }: ButtonProps) {
-  const colors = look === "main" ? "bg-leaf text-white" : "border-2 border-ink";
   return (
     <button
       type={onClick ? "button" : "submit"}
       onClick={onClick}
       disabled={busy}
-      className={`rounded-full px-6 py-2 font-bold disabled:opacity-60 ${colors}`}
+      className={`rounded-full px-6 pt-2.5 pb-1.5 font-bold disabled:opacity-60 ${BUTTON_COLORS[look]}`}
     >
       {children}
     </button>
