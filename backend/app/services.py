@@ -9,8 +9,10 @@ from app.modules.extraction.service import ExtractionService
 from app.modules.pipeline.service import FeedbackPipeline
 from app.modules.reports.service import ReportMaker
 from app.modules.reports.writer import ReportWriter
+from app.modules.search.index import SearchIndex
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageLog, UsageMeter
+from app.providers.gemini_embedder import create_embedder
 from app.providers.llm import create_llm
 from app.providers.s3_storage import S3Storage, create_s3_client
 from app.providers.sarvam_stt import SarvamSpeechToText
@@ -41,6 +43,7 @@ def create_pipeline(settings: Settings, database: Database) -> FeedbackPipeline:
         storage=S3Storage(create_s3_client(settings), settings.s3_bucket),
         stt=create_speech_to_text(settings),
         llm=create_llm(settings, create_tracer(settings)),
+        search_index=create_search_index(settings, database),
         settings=settings,
     )
 
@@ -48,3 +51,7 @@ def create_pipeline(settings: Settings, database: Database) -> FeedbackPipeline:
 def create_report_maker(settings: Settings, database: Database) -> ReportMaker:
     llm = create_llm(settings, create_tracer(settings))
     return ReportMaker(database, ReportWriter(llm, settings.report_prompt))
+
+
+def create_search_index(settings: Settings, database: Database) -> SearchIndex:
+    return SearchIndex(database, create_embedder(settings))

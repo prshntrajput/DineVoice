@@ -24,6 +24,31 @@ class SpeechToText(Protocol):
         ...
 
 
+# The size of the vector column in Postgres. A new model must be able to make this size.
+VECTOR_SIZE = 768
+
+
+@dataclass(frozen=True)
+class Vectors:
+    """One vector for each text, in the same order."""
+
+    values: list[list[float]]
+    input_tokens: int
+
+
+class Embedder(Protocol):
+    provider: str
+    model: str
+
+    async def embed_texts(self, texts: list[str]) -> Vectors:
+        """For texts that we save and want to find later."""
+        ...
+
+    async def embed_question(self, question: str) -> Vectors:
+        """For the question that looks for them."""
+        ...
+
+
 class FileStorage(Protocol):
     async def save(self, key: str, content: bytes, content_type: str) -> None:
         """Save a file. Saving the same key again replaces it."""
@@ -43,6 +68,10 @@ class JobQueue(Protocol):
 
     async def add_report(self, restaurant_id: UUID) -> None:
         """Ask a worker to make the report of last week, if it is not finished yet."""
+        ...
+
+    async def add_missing_vectors(self, restaurant_id: UUID) -> None:
+        """Ask a worker to make all points of this restaurant findable by meaning."""
         ...
 
 

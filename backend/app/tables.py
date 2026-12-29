@@ -6,12 +6,14 @@ from app.modules.devices.models import Device
 from app.modules.feedback.models import Feedback, ObservationRow, TranscriptRow
 from app.modules.reports.models import Report
 from app.modules.restaurants.models import Restaurant
+from app.modules.search.models import Embedding
 from app.modules.usage.models import AiUsage
 
 __all__ = [
     "AiUsage",
     "Base",
     "Device",
+    "Embedding",
     "Feedback",
     "LoginSession",
     "ObservationRow",

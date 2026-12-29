@@ -20,10 +20,12 @@ from app.core.errors import PermanentProviderError, TemporaryProviderError
 from app.modules.extraction.schemas import FeedbackAnalysis, Observation
 from app.modules.extraction.service import ExtractionService
 from app.modules.pipeline.service import FeedbackPipeline
+from app.modules.search.index import SearchIndex
 from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import LlmAnswer, Transcript
 from app.providers.s3_storage import S3Storage
-from app.tables import AiUsage, Feedback, ObservationRow, TranscriptRow
+from app.tables import AiUsage, Embedding, Feedback, ObservationRow, TranscriptRow
+from tests.fake_embedder import FakeEmbedder
 from tests.integration.conftest import OWNER_URL
 from tests.sounds import make_clip
 
@@ -101,6 +103,7 @@ class Kitchen:
     pipeline: FeedbackPipeline
     stt: FakeStt
     llm: FakeLlm
+    embedder: FakeEmbedder
     owner: AsyncEngine
     restaurant_id: UUID
     feedback_id: UUID
@@ -118,6 +121,10 @@ class Kitchen:
                 select(ObservationRow.aspect).order_by(ObservationRow.aspect)
             )
             return list(rows)
+
+    async def vectors(self) -> int:
+        async with self.owner.connect() as connection:
+            return await connection.scalar(select(func.count()).select_from(Embedding)) or 0
 
     async def change(self, **values: str) -> None:
         """Change the row from outside, for example to let time pass."""
@@ -154,9 +161,10 @@ async def kitchen(database: Database, owner: AsyncEngine, bucket: Any, clip: byt
             " audio_key, consent_version) VALUES (:f, :r, :d, :s, 'audio/test', 'v1')",
         ):
             await connection.execute(text(statement), values)
-    stt, llm = FakeStt(), FakeLlm()
-    pipeline = FeedbackPipeline(database, storage, stt, llm, settings)
-    return Kitchen(pipeline, stt, llm, owner, restaurant_id, feedback_id)
+    stt, llm, embedder = FakeStt(), FakeLlm(), FakeEmbedder()
+    search_index = SearchIndex(database, embedder)
+    pipeline = FeedbackPipeline(database, storage, stt, llm, search_index, settings)
+    return Kitchen(pipeline, stt, llm, embedder, owner, restaurant_id, feedback_id)
 
 
 async def test_a_recording_becomes_observations(kitchen: Kitchen) -> None:
@@ -184,10 +192,9 @@ async def test_every_ai_call_is_paid_by_the_right_restaurant(kitchen: Kitchen) -
 
     async with kitchen.owner.connect() as connection:
         calls = (await connection.execute(select(AiUsage).order_by(AiUsage.id))).all()
-    assert [call.step for call in calls] == ["transcription", "extraction"]
-    assert {(call.restaurant_id, call.feedback_id) for call in calls} == {
-        (kitchen.restaurant_id, kitchen.feedback_id)
-    }
+    assert [call.step for call in calls] == ["transcription", "extraction", "embedding"]
+    assert {call.restaurant_id for call in calls} == {kitchen.restaurant_id}
+    assert {call.feedback_id for call in calls[:2]} == {kitchen.feedback_id}
     assert all(call.ok and call.cost_inr > 0 for call in calls)
 
 
@@ -368,6 +375,38 @@ async def test_feedback_without_any_point_is_done(kitchen: Kitchen) -> None:
     assert await kitchen.points() == []
 
 
+async def test_new_points_can_be_found_by_meaning_right_away(kitchen: Kitchen) -> None:
+    await kitchen.process()
+    assert await kitchen.vectors() == 2
+
+
+@pytest.mark.parametrize(
+    "error", [TemporaryProviderError("embedder_unavailable"), PermanentProviderError("bad_vectors")]
+)
+async def test_missing_vectors_never_undo_a_finished_feedback(
+    kitchen: Kitchen, error: Exception
+) -> None:
+    kitchen.embedder.error = error
+    await kitchen.process()
+
+    feedback = await kitchen.feedback()
+    assert (feedback.status, feedback.error_code, feedback.lock_token) == ("done", None, None)
+    assert await kitchen.points() == ["coffee", "service"]
+    assert await kitchen.vectors() == 0
+
+
+async def test_slow_vectors_never_undo_a_finished_feedback(kitchen: Kitchen) -> None:
+    async def hang() -> None:
+        await asyncio.sleep(60)
+
+    kitchen.embedder.during = hang
+    kitchen.pipeline._job_seconds = 1.5
+    await kitchen.process()
+
+    feedback = await kitchen.feedback()
+    assert (feedback.status, feedback.error_code) == ("done", None)
+
+
 async def test_a_job_that_takes_too_long_is_stopped(kitchen: Kitchen) -> None:
     async def hang() -> None:
         await asyncio.sleep(60)
@@ -387,10 +426,10 @@ async def test_no_database_connection_is_held_while_the_ai_works(
     async def look() -> None:
         held.append(cast(Any, app_engine.pool).checkedout())
 
-    kitchen.stt.during = kitchen.llm.during = look
+    kitchen.stt.during = kitchen.llm.during = kitchen.embedder.during = look
     await kitchen.process()
 
-    assert held == [0, 0]
+    assert held == [0, 0, 0]
 
 
 async def test_the_log_has_no_customer_words(

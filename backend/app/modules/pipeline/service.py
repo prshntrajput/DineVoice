@@ -11,6 +11,7 @@ from app.modules.pipeline import claims
 from app.modules.pipeline.claims import Claim, LostLock
 from app.modules.pipeline.graph import MAX_STEPS, build_graph
 from app.modules.pipeline.nodes import PipelineNodes
+from app.modules.search.index import SearchIndex
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
 
 logger = logging.getLogger(__name__)
@@ -26,11 +27,14 @@ class FeedbackPipeline:
         storage: FileStorage,
         stt: SpeechToText,
         llm: StructuredLlm,
+        search_index: SearchIndex,
         settings: Settings,
         job_seconds: float = JOB_SECONDS,
     ) -> None:
         self._database = database
-        self._graph = build_graph(PipelineNodes(database, storage, stt, llm, settings))
+        self._graph = build_graph(
+            PipelineNodes(database, storage, stt, llm, search_index, settings)
+        )
         self._job_seconds = job_seconds
 
     async def process(self, restaurant_id: UUID, feedback_id: UUID) -> None:

@@ -1,4 +1,4 @@
-"""What each AI model costs. All prices live here. Last checked: 27 December 2026.
+"""What each AI model costs. All prices live here. Last checked: 29 December 2026.
 
 Prices are before tax. Check them again before you trust a big bill.
 """
@@ -32,6 +32,7 @@ PRICES = {
     "gemini-3.5-flash-lite": Price(
         dollars_per_million_input=Decimal("0.30"), dollars_per_million_output=Decimal("2.50")
     ),
+    "gemini-embedding-2": Price(dollars_per_million_input=Decimal("0.20")),
     "saaras:v4": Price(rupees_per_minute=Decimal("0.49")),
 }
 

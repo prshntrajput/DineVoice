@@ -16,6 +16,7 @@ from app.modules.pipeline import claims, repository
 from app.modules.pipeline.claims import Claim
 from app.modules.pipeline.state import PipelineState
 from app.modules.restaurants.service import get_settings_of
+from app.modules.search.index import SearchIndex
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageMeter, UsageTable
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
@@ -28,12 +29,14 @@ class PipelineNodes:
         storage: FileStorage,
         stt: SpeechToText,
         llm: StructuredLlm,
+        search_index: SearchIndex,
         settings: Settings,
     ) -> None:
         self._database = database
         self._storage = storage
         self._stt = stt
         self._llm = llm
+        self._search_index = search_index
         self._settings = settings
 
     async def load(self, state: PipelineState) -> PipelineState:
@@ -97,6 +100,12 @@ class PipelineNodes:
     async def close(self, state: PipelineState) -> PipelineState:
         """The points are already saved, for example by a manager. Nothing is left to do."""
         return await self._finish(state["job"], "done")
+
+    async def embed(self, state: PipelineState) -> PipelineState:
+        """Make the points findable by meaning. The feedback itself is already finished, so a
+        problem here can't undo it. A timed job makes missing vectors later."""
+        await self._search_index.fill(state["job"].restaurant_id, state["job"].feedback_id)
+        return {"outcome": state["outcome"]}
 
     async def _finish(
         self, job: Claim, status: str, error_code: str | None = None

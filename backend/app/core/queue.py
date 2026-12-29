@@ -22,6 +22,7 @@ from app.core.errors import TemporaryProviderError
 QUEUE_NAME = "dinevoice"
 PROCESS_FEEDBACK = "process_feedback"
 MAKE_REPORT = "make_report"
+MAKE_VECTORS = "make_vectors"
 MAX_WAIT_SECONDS = 2
 # One question to Redis, "is there a job?", must end before the connection times out.
 LISTEN_SECONDS = 3
@@ -68,6 +69,9 @@ class RedisJobQueue:
 
     async def add_report(self, restaurant_id: UUID) -> None:
         await self._add(MAKE_REPORT, restaurant_id)
+
+    async def add_missing_vectors(self, restaurant_id: UUID) -> None:
+        await self._add(MAKE_VECTORS, restaurant_id)
 
     async def _add(self, name: str, *ids: UUID) -> None:
         # We send the job by its name. So the API does not load the worker and its AI packages.

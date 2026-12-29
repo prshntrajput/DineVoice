@@ -37,6 +37,9 @@ class FakeQueue:
     async def add_report(self, restaurant_id: UUID) -> None:
         self.reports.append(restaurant_id)
 
+    async def add_missing_vectors(self, restaurant_id: UUID) -> None:
+        raise NotImplementedError  # the sweeper never asks for this
+
 
 @pytest.fixture
 def queue() -> FakeQueue:
@@ -201,4 +204,5 @@ def test_the_scheduler_starts_the_timed_jobs() -> None:
     assert {job.task_name: job.cron for job in schedules} == {
         "sweep": "* * * * *",
         "weekly_reports": "0 * * * *",
+        "missing_vectors": "*/10 * * * *",
     }

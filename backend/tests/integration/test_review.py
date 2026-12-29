@@ -16,8 +16,10 @@ from app.core.db import Database
 from app.core.queue import QUEUE_NAME
 from app.modules.devices.cli import add_tablet
 from app.modules.pipeline.service import FeedbackPipeline
+from app.modules.search.index import SearchIndex
 from app.providers.s3_storage import S3Storage
 from app.tables import Feedback, ObservationRow
+from tests.fake_embedder import FakeEmbedder
 from tests.integration.conftest import OWNER_URL, error_code, log_in
 from tests.integration.test_pipeline import WORDS, FakeLlm, FakeStt
 
@@ -100,7 +102,9 @@ async def test_a_manager_corrects_and_the_job_finishes_without_the_ai(
 
     stt, llm = FakeStt(), FakeLlm()
     storage = S3Storage(bucket, "unused")
-    pipeline = FeedbackPipeline(database, storage, stt, llm, Settings())
+    pipeline = FeedbackPipeline(
+        database, storage, stt, llm, SearchIndex(database, FakeEmbedder()), Settings()
+    )
     await pipeline.process(feedback.restaurant_id, feedback_id)
 
     after, points_after = await read(owner)

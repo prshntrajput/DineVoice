@@ -11,10 +11,17 @@ from taskiq import TaskiqDepends, TaskiqEvents, TaskiqState
 import app.tables  # noqa: F401 - SQLAlchemy must know all tables before the first query
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
-from app.core.queue import MAKE_REPORT, PROCESS_FEEDBACK, RedisJobQueue, create_broker
+from app.core.queue import (
+    MAKE_REPORT,
+    MAKE_VECTORS,
+    PROCESS_FEEDBACK,
+    RedisJobQueue,
+    create_broker,
+)
 from app.modules.pipeline.sweeper import Sweeper
 from app.modules.reports.service import ask_for_reports
-from app.services import create_pipeline, create_report_maker
+from app.modules.search.index import ask_for_missing_vectors
+from app.services import create_pipeline, create_report_maker, create_search_index
 
 broker = create_broker(get_settings())
 
@@ -30,6 +37,7 @@ async def start(state: TaskiqState) -> None:
     state.jobs = RedisJobQueue(broker)
     state.pipeline = create_pipeline(settings, state.database)
     state.reports = create_report_maker(settings, state.database)
+    state.search_index = create_search_index(settings, state.database)
     state.sweeper = Sweeper(state.sweeper_engine, state.jobs)
 
 
@@ -62,3 +70,15 @@ async def weekly_reports(state: Annotated[TaskiqState, TaskiqDepends()]) -> None
     """Every hour, because Monday morning comes at a different time in each country. If the AI or
     this job was down on Monday, the next hour does it."""
     await ask_for_reports(state.database, state.jobs)
+
+
+@broker.task(MAKE_VECTORS)
+async def make_vectors(restaurant_id: UUID, state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
+    await state.search_index.fill(restaurant_id)
+
+
+@broker.task("missing_vectors", schedule=[{"cron": "*/10 * * * *"}])
+async def missing_vectors(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
+    """New feedback gets its vectors at once. This is for old feedback, for a new model, and for
+    the times when Google was down."""
+    await ask_for_missing_vectors(state.database, state.jobs)

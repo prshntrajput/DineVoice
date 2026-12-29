@@ -58,6 +58,10 @@ class FakeNodes:
         self.steps.append("close")
         return {"outcome": "done"}
 
+    async def embed(self, state: PipelineState) -> PipelineState:
+        self.steps.append("embed")
+        return {"outcome": state["outcome"]}
+
 
 async def walk(nodes: FakeNodes) -> tuple[list[str], str]:
     end = await build_graph(nodes).ainvoke({}, {"recursion_limit": MAX_STEPS})
@@ -68,14 +72,14 @@ ONE_TRY = ["extract", "validate"]
 
 
 async def test_good_the_first_time() -> None:
-    steps = ["load", "transcribe", *ONE_TRY, "save"]
+    steps = ["load", "transcribe", *ONE_TRY, "save", "embed"]
     assert await walk(FakeNodes(good_on_try=1)) == (steps, "done")
 
 
 async def test_good_on_the_third_try() -> None:
     nodes = FakeNodes(good_on_try=3)
 
-    steps = ["load", "transcribe", *ONE_TRY * 3, "save"]
+    steps = ["load", "transcribe", *ONE_TRY * 3, "save", "embed"]
     assert await walk(nodes) == (steps, "done")
     # Each new try sees what was wrong with the one before.
     assert nodes.seen_problems == [[], ["problem 1"], ["problem 2"]]
@@ -87,13 +91,13 @@ async def test_never_good_goes_to_a_person() -> None:
 
 
 async def test_a_saved_transcript_is_not_made_again() -> None:
-    steps = ["load", *ONE_TRY, "save"]
+    steps = ["load", *ONE_TRY, "save", "embed"]
     assert await walk(FakeNodes(good_on_try=1, transcript="words")) == (steps, "done")
 
 
 async def test_points_from_a_manager_never_go_back_to_the_ai() -> None:
     nodes = FakeNodes(good_on_try=1, transcript="words", has_observations=True)
-    assert await walk(nodes) == (["load", "close"], "done")
+    assert await walk(nodes) == (["load", "close", "embed"], "done")
 
 
 async def test_one_feedback_leaves_nothing_behind_for_the_next() -> None:

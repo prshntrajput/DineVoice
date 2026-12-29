@@ -10,6 +10,7 @@ from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import (
+    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, only_values
@@ -114,6 +116,8 @@ class ObservationRow(Base):
             "sentiment",
         ),
         Index("ix_observations_feedback", "feedback_id"),
+        Index("ix_observations_search", "search_text", postgresql_using="gin"),
+        UniqueConstraint("id", "restaurant_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -128,3 +132,12 @@ class ObservationRow(Base):
     prompt_version: Mapped[str | None] = mapped_column(Text)
     # Copied from the feedback, so date filters need no join.
     feedback_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The words in their basic form: "waited" and "waiting" are both "wait". Postgres fills it.
+    search_text: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "to_tsvector('english'::regconfig, (aspect || ' '::text) || observation)",
+            persisted=True,
+        ),
+        deferred=True,
+    )
