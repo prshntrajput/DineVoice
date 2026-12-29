@@ -13,7 +13,12 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
     launchOptions: {
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+      args: [
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+        // All tests would share the real speakers. When those hang, tests fail by chance.
+        "--disable-audio-output",
+      ],
     },
   },
   projects: [
