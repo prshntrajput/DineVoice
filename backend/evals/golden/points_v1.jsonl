@@ -1,0 +1,110 @@
+{"id": "co1", "category": "drink_quality", "aspect": "coffee", "sentiment": "negative", "days_ago": 3, "observation": "The coffee was cold."}
+{"id": "co2", "category": "drink_quality", "aspect": "coffee", "sentiment": "negative", "days_ago": 45, "observation": "The coffee was served lukewarm."}
+{"id": "co3", "category": "drink_quality", "aspect": "coffee", "sentiment": "negative", "days_ago": 10, "observation": "The coffee was too bitter."}
+{"id": "co4", "category": "drink_quality", "aspect": "coffee", "sentiment": "negative", "days_ago": 50, "observation": "The coffee had too much sugar."}
+{"id": "co5", "category": "price", "aspect": "coffee", "sentiment": "negative", "days_ago": 5, "observation": "The coffee is expensive for such a small cup."}
+{"id": "co6", "category": "drink_quality", "aspect": "filter coffee", "sentiment": "positive", "days_ago": 12, "observation": "The filter coffee was excellent."}
+{"id": "co7", "category": "consistency", "aspect": "coffee", "sentiment": "negative", "days_ago": 20, "observation": "The coffee tasted different from the last visit."}
+{"id": "co8", "category": "drink_quality", "aspect": "coffee", "sentiment": "positive", "days_ago": 60, "observation": "The coffee smelled wonderful."}
+{"id": "te1", "category": "drink_quality", "aspect": "tea", "sentiment": "negative", "days_ago": 8, "observation": "The tea was watery."}
+{"id": "te2", "category": "drink_quality", "aspect": "tea", "sentiment": "negative", "days_ago": 41, "observation": "There was no ginger in the tea."}
+{"id": "te3", "category": "drink_quality", "aspect": "masala chai", "sentiment": "positive", "days_ago": 15, "observation": "The masala chai was perfect."}
+{"id": "te4", "category": "drink_quality", "aspect": "tea", "sentiment": "negative", "days_ago": 33, "observation": "The tea arrived cold."}
+{"id": "cd1", "category": "drink_quality", "aspect": "cold drink", "sentiment": "negative", "days_ago": 7, "observation": "The cold drink was warm."}
+{"id": "cd2", "category": "drink_quality", "aspect": "lassi", "sentiment": "positive", "days_ago": 22, "observation": "The lassi was thick and fresh."}
+{"id": "cd3", "category": "drink_quality", "aspect": "lassi", "sentiment": "negative", "days_ago": 48, "observation": "The lassi was too sour."}
+{"id": "cd4", "category": "other", "aspect": "water bottle", "sentiment": "negative", "days_ago": 9, "observation": "The seal of the water bottle was already broken."}
+{"id": "cd5", "category": "drink_quality", "aspect": "orange juice", "sentiment": "negative", "days_ago": 37, "observation": "The orange juice tasted artificial."}
+{"id": "cd6", "category": "drink_quality", "aspect": "cold drink", "sentiment": "negative", "days_ago": 14, "observation": "There was no ice in the drink."}
+{"id": "mi1", "category": "ingredient_quality", "aspect": "milk", "sentiment": "negative", "days_ago": 4, "observation": "The milk had a strange smell."}
+{"id": "fi1", "category": "ingredient_quality", "aspect": "fish", "sentiment": "negative", "days_ago": 11, "observation": "The fish smelled strange."}
+{"id": "fi2", "category": "food_quality", "aspect": "fish curry", "sentiment": "positive", "days_ago": 39, "observation": "The fish curry was delicious."}
+{"id": "fi3", "category": "consistency", "aspect": "fish", "sentiment": "negative", "days_ago": 26, "observation": "The fish was better last time."}
+{"id": "bi1", "category": "food_quality", "aspect": "biryani", "sentiment": "negative", "days_ago": 6, "observation": "The biryani was too oily."}
+{"id": "bi2", "category": "food_quality", "aspect": "biryani", "sentiment": "positive", "days_ago": 18, "observation": "The biryani was the best in the city."}
+{"id": "bi3", "category": "food_quality", "aspect": "biryani", "sentiment": "negative", "days_ago": 29, "observation": "There was very little chicken in the biryani."}
+{"id": "bi4", "category": "consistency", "aspect": "biryani", "sentiment": "negative", "days_ago": 34, "observation": "The biryani was not as good as on the last visit."}
+{"id": "bi5", "category": "food_quality", "aspect": "biryani", "sentiment": "negative", "days_ago": 52, "observation": "The rice in the biryani was undercooked."}
+{"id": "bi6", "category": "food_quality", "aspect": "biryani", "sentiment": "positive", "days_ago": 58, "observation": "The portion of biryani was big."}
+{"id": "pa1", "category": "food_quality", "aspect": "paneer tikka", "sentiment": "positive", "days_ago": 2, "observation": "The paneer tikka was soft and smoky."}
+{"id": "pa2", "category": "food_quality", "aspect": "paneer", "sentiment": "negative", "days_ago": 24, "observation": "The paneer was hard like rubber."}
+{"id": "pa3", "category": "food_quality", "aspect": "paneer butter masala", "sentiment": "negative", "days_ago": 31, "observation": "The paneer butter masala was too sweet."}
+{"id": "pa4", "category": "price", "aspect": "paneer tikka", "sentiment": "negative", "days_ago": 43, "observation": "The paneer tikka costs too much."}
+{"id": "da1", "category": "food_quality", "aspect": "dal makhani", "sentiment": "positive", "days_ago": 13, "observation": "The dal makhani was creamy."}
+{"id": "da2", "category": "food_quality", "aspect": "dal", "sentiment": "negative", "days_ago": 36, "observation": "The dal had no salt."}
+{"id": "da3", "category": "food_quality", "aspect": "dal", "sentiment": "negative", "days_ago": 1, "observation": "The dal was cold."}
+{"id": "na1", "category": "food_quality", "aspect": "naan", "sentiment": "negative", "days_ago": 17, "observation": "The naan was burnt."}
+{"id": "na2", "category": "food_quality", "aspect": "roti", "sentiment": "negative", "days_ago": 40, "observation": "The roti was hard and dry."}
+{"id": "na3", "category": "food_quality", "aspect": "garlic naan", "sentiment": "positive", "days_ago": 55, "observation": "The garlic naan was fresh and hot."}
+{"id": "ds1", "category": "food_quality", "aspect": "masala dosa", "sentiment": "negative", "days_ago": 21, "observation": "The masala dosa was not crispy."}
+{"id": "ds2", "category": "food_quality", "aspect": "idli", "sentiment": "positive", "days_ago": 28, "observation": "The idli was soft."}
+{"id": "ds3", "category": "food_quality", "aspect": "sambar", "sentiment": "negative", "days_ago": 47, "observation": "The sambar had too much chilli."}
+{"id": "ds4", "category": "food_quality", "aspect": "dosa", "sentiment": "positive", "days_ago": 5, "observation": "The dosa was big and crispy."}
+{"id": "sp1", "category": "food_quality", "aspect": "chicken curry", "sentiment": "negative", "days_ago": 16, "observation": "The chicken curry was too spicy for the children."}
+{"id": "sp2", "category": "food_quality", "aspect": "food", "sentiment": "negative", "days_ago": 32, "observation": "The food had no taste."}
+{"id": "sp3", "category": "food_quality", "aspect": "food", "sentiment": "negative", "days_ago": 49, "observation": "The food was too salty."}
+{"id": "sp4", "category": "food_quality", "aspect": "soup", "sentiment": "negative", "days_ago": 23, "observation": "The soup had too much pepper."}
+{"id": "ga1", "category": "food_quality", "aspect": "gulab jamun", "sentiment": "positive", "days_ago": 19, "observation": "The gulab jamun was warm and soft."}
+{"id": "ga2", "category": "food_quality", "aspect": "kulfi", "sentiment": "negative", "days_ago": 38, "observation": "The kulfi had melted."}
+{"id": "ga3", "category": "food_quality", "aspect": "ice cream", "sentiment": "positive", "days_ago": 8, "observation": "The children loved the ice cream."}
+{"id": "ga4", "category": "food_quality", "aspect": "kheer", "sentiment": "negative", "days_ago": 54, "observation": "The kheer was too sweet."}
+{"id": "ha1", "category": "cleanliness", "aspect": "salad", "sentiment": "negative", "days_ago": 9, "observation": "There was a hair in the salad."}
+{"id": "ha2", "category": "ingredient_quality", "aspect": "salad", "sentiment": "negative", "days_ago": 27, "observation": "The lettuce was brown and limp."}
+{"id": "ha3", "category": "ingredient_quality", "aspect": "chutney", "sentiment": "negative", "days_ago": 44, "observation": "The chutney smelled sour."}
+{"id": "ha4", "category": "food_quality", "aspect": "food", "sentiment": "negative", "days_ago": 12, "observation": "The customer had stomach pain after the meal."}
+{"id": "cl1", "category": "cleanliness", "aspect": "table", "sentiment": "negative", "days_ago": 6, "observation": "The table was sticky."}
+{"id": "cl2", "category": "cleanliness", "aspect": "washroom", "sentiment": "negative", "days_ago": 3, "observation": "The washroom was dirty."}
+{"id": "cl3", "category": "cleanliness", "aspect": "washroom", "sentiment": "negative", "days_ago": 35, "observation": "There was no soap in the washroom."}
+{"id": "cl4", "category": "cleanliness", "aspect": "plates", "sentiment": "negative", "days_ago": 25, "observation": "The plates had stains."}
+{"id": "cl5", "category": "other", "aspect": "floor", "sentiment": "negative", "days_ago": 42, "observation": "The floor was wet and slippery."}
+{"id": "cl6", "category": "cleanliness", "aspect": "restaurant", "sentiment": "positive", "days_ago": 30, "observation": "The restaurant was very clean."}
+{"id": "cl7", "category": "cleanliness", "aspect": "spoon", "sentiment": "negative", "days_ago": 51, "observation": "The spoon had dried food on it."}
+{"id": "cl8", "category": "cleanliness", "aspect": "flies", "sentiment": "negative", "days_ago": 10, "observation": "There were flies near the food counter."}
+{"id": "se1", "category": "service", "aspect": "waiter", "sentiment": "negative", "days_ago": 4, "observation": "The waiter was rude."}
+{"id": "se2", "category": "service", "aspect": "staff", "sentiment": "positive", "days_ago": 7, "observation": "The staff was friendly and helpful."}
+{"id": "se3", "category": "service", "aspect": "waiter", "sentiment": "negative", "days_ago": 20, "observation": "The waiter ignored the table for a long time."}
+{"id": "se4", "category": "service", "aspect": "staff", "sentiment": "positive", "days_ago": 33, "observation": "The staff took good care of the children."}
+{"id": "se5", "category": "service", "aspect": "manager", "sentiment": "negative", "days_ago": 46, "observation": "The manager did not listen to the complaint."}
+{"id": "se6", "category": "service", "aspect": "manager", "sentiment": "positive", "days_ago": 14, "observation": "The manager apologised and brought a new dish."}
+{"id": "se7", "category": "service", "aspect": "staff", "sentiment": "negative", "days_ago": 28, "observation": "The staff was on the phone while customers were waiting."}
+{"id": "se8", "category": "service", "aspect": "waiter", "sentiment": "positive", "days_ago": 53, "observation": "The waiter explained the menu patiently."}
+{"id": "se9", "category": "service", "aspect": "staff", "sentiment": "negative", "days_ago": 11, "observation": "Nobody could explain what is in the dishes."}
+{"id": "se10", "category": "service", "aspect": "welcome", "sentiment": "negative", "days_ago": 37, "observation": "Nobody greeted the customers at the door."}
+{"id": "wa1", "category": "waiting_time", "aspect": "bill", "sentiment": "negative", "days_ago": 2, "observation": "The bill took half an hour to come."}
+{"id": "wa2", "category": "waiting_time", "aspect": "food", "sentiment": "negative", "days_ago": 13, "observation": "The food took 50 minutes to arrive."}
+{"id": "wa3", "category": "waiting_time", "aspect": "table", "sentiment": "negative", "days_ago": 24, "observation": "The family waited 20 minutes for a table."}
+{"id": "wa4", "category": "waiting_time", "aspect": "food", "sentiment": "positive", "days_ago": 39, "observation": "The food came very quickly."}
+{"id": "wa5", "category": "other", "aspect": "starter", "sentiment": "negative", "days_ago": 48, "observation": "The starter came after the main course."}
+{"id": "wa6", "category": "service", "aspect": "water", "sentiment": "negative", "days_ago": 18, "observation": "The customer had to ask three times for water."}
+{"id": "wa7", "category": "waiting_time", "aspect": "takeaway order", "sentiment": "negative", "days_ago": 31, "observation": "The takeaway order was not ready on time."}
+{"id": "pr1", "category": "price", "aspect": "food", "sentiment": "negative", "days_ago": 15, "observation": "The food is too expensive."}
+{"id": "pr2", "category": "price", "aspect": "lunch menu", "sentiment": "positive", "days_ago": 9, "observation": "The lunch menu is good value for money."}
+{"id": "pr3", "category": "price", "aspect": "bill", "sentiment": "negative", "days_ago": 22, "observation": "The bill included a dish that was not ordered."}
+{"id": "pr4", "category": "price", "aspect": "service charge", "sentiment": "negative", "days_ago": 36, "observation": "A service charge was added without asking."}
+{"id": "pr5", "category": "price", "aspect": "portion", "sentiment": "negative", "days_ago": 50, "observation": "The portions are too small for the price."}
+{"id": "pr6", "category": "price", "aspect": "discount", "sentiment": "negative", "days_ago": 6, "observation": "The promised discount was not given."}
+{"id": "or1", "category": "order_accuracy", "aspect": "order", "sentiment": "negative", "days_ago": 27, "observation": "The kitchen sent the wrong curry."}
+{"id": "or2", "category": "order_accuracy", "aspect": "raita", "sentiment": "negative", "days_ago": 41, "observation": "The raita was missing from the order."}
+{"id": "or3", "category": "order_accuracy", "aspect": "dessert", "sentiment": "negative", "days_ago": 8, "observation": "The dessert never came."}
+{"id": "or4", "category": "order_accuracy", "aspect": "vegetarian order", "sentiment": "negative", "days_ago": 19, "observation": "A vegetarian customer got a chicken dish."}
+{"id": "or5", "category": "order_accuracy", "aspect": "spice level", "sentiment": "negative", "days_ago": 34, "observation": "The customer asked for mild food but got it very hot."}
+{"id": "am1", "category": "ambience", "aspect": "music", "sentiment": "negative", "days_ago": 5, "observation": "The music was too loud to talk."}
+{"id": "am2", "category": "ambience", "aspect": "air conditioning", "sentiment": "negative", "days_ago": 16, "observation": "The air conditioning was too cold."}
+{"id": "am3", "category": "ambience", "aspect": "fan", "sentiment": "negative", "days_ago": 29, "observation": "It was very hot inside and the fan did not work."}
+{"id": "am4", "category": "ambience", "aspect": "light", "sentiment": "positive", "days_ago": 44, "observation": "The soft light made the evening romantic."}
+{"id": "am5", "category": "ambience", "aspect": "chairs", "sentiment": "negative", "days_ago": 56, "observation": "The chairs were uncomfortable."}
+{"id": "am6", "category": "ambience", "aspect": "view", "sentiment": "positive", "days_ago": 21, "observation": "The view from the terrace is beautiful."}
+{"id": "am7", "category": "ambience", "aspect": "neighbours", "sentiment": "negative", "days_ago": 38, "observation": "The people at the next table were shouting."}
+{"id": "am8", "category": "ambience", "aspect": "decoration", "sentiment": "positive", "days_ago": 12, "observation": "The decoration looks traditional and beautiful."}
+{"id": "am9", "category": "ambience", "aspect": "smell", "sentiment": "negative", "days_ago": 47, "observation": "The dining room smelled of frying oil."}
+{"id": "fa1", "category": "other", "aspect": "high chair", "sentiment": "negative", "days_ago": 17, "observation": "There was no high chair for the baby."}
+{"id": "fa2", "category": "other", "aspect": "entrance", "sentiment": "negative", "days_ago": 32, "observation": "The entrance has steps and no ramp."}
+{"id": "fa4", "category": "other", "aspect": "card machine", "sentiment": "negative", "days_ago": 4, "observation": "The card machine did not work."}
+{"id": "fa5", "category": "other", "aspect": "upi", "sentiment": "positive", "days_ago": 26, "observation": "Paying with UPI was easy."}
+{"id": "ot1", "category": "other", "aspect": "menu", "sentiment": "negative", "days_ago": 40, "observation": "The menu has very few vegetarian dishes."}
+{"id": "ot2", "category": "other", "aspect": "menu", "sentiment": "positive", "days_ago": 53, "observation": "The menu has many choices."}
+{"id": "ot3", "category": "other", "aspect": "menu", "sentiment": "negative", "days_ago": 7, "observation": "Half of the dishes on the menu were not available."}
+{"id": "ot4", "category": "service", "aspect": "birthday", "sentiment": "positive", "days_ago": 30, "observation": "The staff sang a song for the customer's birthday."}
+{"id": "ot5", "category": "other", "aspect": "visit", "sentiment": "positive", "days_ago": 1, "observation": "The customer will come back with friends."}
+{"id": "ot6", "category": "other", "aspect": "visit", "sentiment": "negative", "days_ago": 23, "observation": "The customer will not come again."}
+{"id": "ot7", "category": "service", "aspect": "nuts", "sentiment": "negative", "days_ago": 35, "observation": "The staff did not know which dishes contain nuts."}

@@ -1,0 +1,57 @@
+{"id": "meaning-01", "kind": "meaning", "split": "dev", "question": "drinks that were not hot enough", "filter": {}, "expected": ["co1", "co2", "te4"]}
+{"id": "meaning-02", "kind": "meaning", "split": "dev", "question": "soft drinks served without cooling", "filter": {}, "expected": ["cd1", "cd6"]}
+{"id": "meaning-03", "kind": "meaning", "split": "test", "question": "guests had to wait too long", "filter": {}, "expected": ["wa1", "wa2", "wa3", "wa7", "se3"]}
+{"id": "meaning-04", "kind": "meaning", "split": "dev", "question": "unfriendly behaviour of the employees", "filter": {}, "expected": ["se1", "se3", "se5", "se7", "se10"]}
+{"id": "meaning-05", "kind": "meaning", "split": "dev", "question": "signs that ingredients were not fresh", "filter": {}, "expected": ["mi1", "fi1", "ha2", "ha3"]}
+{"id": "meaning-06", "kind": "meaning", "split": "test", "question": "what is wrong with our hygiene?", "filter": {}, "expected": ["ha1", "cl1", "cl2", "cl3", "cl4", "cl7", "cl8"]}
+{"id": "meaning-07", "kind": "meaning", "split": "dev", "question": "food that burns the mouth", "filter": {}, "expected": ["sp1", "ds3", "sp4", "or5"]}
+{"id": "meaning-08", "kind": "meaning", "split": "dev", "question": "guests with a baby or small children", "filter": {}, "expected": ["fa1", "se4", "ga3", "sp1"]}
+{"id": "meaning-09", "kind": "meaning", "split": "test", "question": "difficult for people in a wheelchair", "filter": {}, "expected": ["fa2"]}
+{"id": "meaning-10", "kind": "meaning", "split": "dev", "question": "was it worse than on an earlier visit?", "filter": {}, "expected": ["co7", "fi3", "bi4"]}
+{"id": "meaning-11", "kind": "meaning", "split": "dev", "question": "the payment terminal was broken", "filter": {}, "expected": ["fa4"]}
+{"id": "meaning-12", "kind": "meaning", "split": "test", "question": "guests were charged for something they did not want", "filter": {}, "expected": ["pr3", "pr4"]}
+{"id": "meaning-13", "kind": "meaning", "split": "dev", "question": "did someone feel sick after eating?", "filter": {}, "expected": ["ha4"]}
+{"id": "meaning-14", "kind": "meaning", "split": "dev", "question": "too noisy to have a conversation", "filter": {}, "expected": ["am1", "am7"]}
+{"id": "meaning-15", "kind": "meaning", "split": "test", "question": "temperature in the dining room", "filter": {}, "expected": ["am2", "am3"]}
+{"id": "meaning-16", "kind": "meaning", "split": "dev", "question": "a nice place for a date", "filter": {}, "expected": ["am4", "am6", "am8"]}
+{"id": "meaning-17", "kind": "meaning", "split": "dev", "question": "guests who want to return", "filter": {}, "expected": ["ot5"]}
+{"id": "meaning-18", "kind": "meaning", "split": "test", "question": "guests we have lost", "filter": {}, "expected": ["ot6"]}
+{"id": "meaning-19", "kind": "meaning", "split": "dev", "question": "not enough food on the plate", "filter": {}, "expected": ["pr5", "bi3"]}
+{"id": "meaning-20", "kind": "meaning", "split": "dev", "question": "cooked for too long", "filter": {}, "expected": ["na1", "na2", "pa2"]}
+{"id": "meaning-21", "kind": "meaning", "split": "test", "question": "danger for people with allergies", "filter": {}, "expected": ["ot7"]}
+{"id": "meaning-22", "kind": "meaning", "split": "dev", "question": "problems for people who eat no meat", "filter": {}, "expected": ["ot1", "or4"]}
+{"id": "words-01", "kind": "words", "split": "dev", "question": "gulab jamun", "filter": {}, "expected": ["ga1"]}
+{"id": "words-02", "kind": "words", "split": "dev", "question": "paneer butter masala", "filter": {}, "expected": ["pa3"]}
+{"id": "words-03", "kind": "words", "split": "test", "question": "dal makhani", "filter": {}, "expected": ["da1"]}
+{"id": "words-04", "kind": "words", "split": "dev", "question": "UPI", "filter": {}, "expected": ["fa5"]}
+{"id": "words-05", "kind": "words", "split": "dev", "question": "sambar", "filter": {}, "expected": ["ds3"]}
+{"id": "words-06", "kind": "words", "split": "test", "question": "raita", "filter": {}, "expected": ["or2"]}
+{"id": "words-07", "kind": "words", "split": "dev", "question": "what do people say about the biryani?", "filter": {}, "expected": ["bi1", "bi2", "bi3", "bi4", "bi5", "bi6"]}
+{"id": "words-08", "kind": "words", "split": "dev", "question": "feedback about the washroom", "filter": {}, "expected": ["cl2", "cl3"]}
+{"id": "words-09", "kind": "words", "split": "test", "question": "service charge", "filter": {}, "expected": ["pr4"]}
+{"id": "words-10", "kind": "words", "split": "dev", "question": "lassi", "filter": {}, "expected": ["cd2", "cd3"]}
+{"id": "words-11", "kind": "words", "split": "dev", "question": "kulfi", "filter": {}, "expected": ["ga2"]}
+{"id": "hindi-01", "kind": "hindi", "split": "dev", "question": "coffee kharab kyu bol rahe hain log?", "filter": {}, "expected": ["co1", "co2", "co3", "co4", "co7"]}
+{"id": "hindi-02", "kind": "hindi", "split": "dev", "question": "बिल आने में देर क्यों लगती है?", "filter": {}, "expected": ["wa1"]}
+{"id": "hindi-03", "kind": "hindi", "split": "test", "question": "kya waiter badtameez the?", "filter": {}, "expected": ["se1", "se3"]}
+{"id": "hindi-04", "kind": "hindi", "split": "dev", "question": "खाने में बाल मिला क्या?", "filter": {}, "expected": ["ha1"]}
+{"id": "hindi-05", "kind": "hindi", "split": "dev", "question": "mirchi zyada hone ki shikayat", "filter": {}, "expected": ["sp1", "ds3", "sp4", "or5"]}
+{"id": "hindi-06", "kind": "hindi", "split": "test", "question": "गंदा बाथरूम", "filter": {}, "expected": ["cl2", "cl3"]}
+{"id": "hindi-07", "kind": "hindi", "split": "dev", "question": "khana bahut mehnga hai", "filter": {}, "expected": ["pr1", "pr5", "pa4", "co5"]}
+{"id": "hindi-08", "kind": "hindi", "split": "dev", "question": "बच्चों को क्या पसंद आया?", "filter": {}, "expected": ["ga3", "se4"]}
+{"id": "filter-01", "kind": "filter", "split": "dev", "question": "coffee", "filter": {"sentiment": "positive"}, "expected": ["co6", "co8"]}
+{"id": "filter-02", "kind": "filter", "split": "dev", "question": "what do guests say about the staff?", "filter": {"sentiment": "positive"}, "expected": ["se2", "se4", "se6", "se8", "ot4"]}
+{"id": "filter-03", "kind": "filter", "split": "test", "question": "cold food", "filter": {"category": "food_quality", "sentiment": "negative"}, "expected": ["da3"]}
+{"id": "filter-04", "kind": "filter", "split": "dev", "question": "coffee", "filter": {"last_days": 30}, "expected": ["co1", "co3", "co5", "co6", "co7"]}
+{"id": "filter-05", "kind": "filter", "split": "dev", "question": "too expensive", "filter": {"category": "price", "sentiment": "negative"}, "expected": ["pr1", "co5", "pa4", "pr5"]}
+{"id": "filter-06", "kind": "filter", "split": "test", "question": "biryani", "filter": {"category": "food_quality", "sentiment": "negative"}, "expected": ["bi1", "bi3", "bi5"]}
+{"id": "nothing-01", "kind": "nothing", "split": "dev", "question": "parking for cars", "filter": {}, "expected": []}
+{"id": "nothing-02", "kind": "nothing", "split": "dev", "question": "is the wifi fast?", "filter": {}, "expected": []}
+{"id": "nothing-03", "kind": "nothing", "split": "test", "question": "cricket match on the television", "filter": {}, "expected": []}
+{"id": "nothing-04", "kind": "nothing", "split": "dev", "question": "swimming pool", "filter": {}, "expected": []}
+{"id": "nothing-05", "kind": "nothing", "split": "dev", "question": "What is the capital of France?", "filter": {}, "expected": []}
+{"id": "nothing-06", "kind": "nothing", "split": "test", "question": "pizza", "filter": {}, "expected": []}
+{"id": "nothing-07", "kind": "nothing", "split": "dev", "question": "our Instagram page", "filter": {}, "expected": []}
+{"id": "nothing-08", "kind": "nothing", "split": "dev", "question": "keys of the hotel rooms", "filter": {}, "expected": []}
+{"id": "nothing-09", "kind": "nothing", "split": "test", "question": "sushi", "filter": {}, "expected": []}
+{"id": "nothing-10", "kind": "nothing", "split": "dev", "question": "aaj ka match kaun jeetega?", "filter": {}, "expected": []}

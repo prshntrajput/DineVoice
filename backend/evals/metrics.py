@@ -1,6 +1,6 @@
 """Compares what the AI found with what it should have found."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -103,3 +103,15 @@ def score_by_category(comparisons: Iterable[Comparison]) -> dict[str, Score]:
         for point in comparison.extra:
             add(point.category, Score(found=1))
     return scores
+
+
+def recall_at(limit: int, expected: Collection[str], found: Sequence[str]) -> float:
+    """How many of the right points are in the first places? 1.0 = all of them."""
+    return len(set(expected) & set(found[:limit])) / min(limit, len(expected))
+
+
+def reciprocal_rank(expected: Collection[str], found: Sequence[str]) -> float:
+    """How far up is the first right point? 1 for place one, 1/2 for place two, 0 for nowhere."""
+    places = (place for place, point in enumerate(found, start=1) if point in expected)
+    first = next(places, None)
+    return 1 / first if first else 0.0

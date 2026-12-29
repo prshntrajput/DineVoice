@@ -33,6 +33,7 @@ This project is in progress.
 - [x] Correcting feedback the AI could not read
 - [x] Home page with counts and trends
 - [x] Weekly report
+- [x] Search by meaning, by words, and with filters
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -99,6 +100,8 @@ flowchart TD
     load -->|nothing saved yet| transcribe
     load -->|transcript is saved| extract
     load -->|points are saved| close
+    save --> embed[embed: make it findable]
+    close --> embed
     transcribe --> extract
     extract --> validate
     validate -->|good| save
@@ -144,7 +147,34 @@ I tested this with real processes: a worker killed with `kill -9` in the middle 
 3. If something is wrong, the LLM sees its exact mistake and tries again, at most 3 times. After that, a person has to look at it.
 4. The customer's words are sent as data, apart from our rules, and the prompt says never to follow orders inside them.
 
-All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is easy to replace.
+All Gemini code is in two small files, `llm.py` and `gemini_embedder.py` in `backend/app/providers`, so the AI company is easy to replace.
+
+## How the search works
+
+The owner asks about "drinks that were not hot enough", and the search finds "The coffee was cold", which a customer said as "Coffee ठंडी थी". The assistant will answer from these points.
+
+1. Every point becomes a vector, a list of 768 numbers that holds its meaning. Points are short English sentences, also for Hindi feedback, so a question in any of the three languages finds them.
+2. A question is searched in two ways: by meaning with pgvector, and by exact words with the full-text search of Postgres.
+3. Reciprocal Rank Fusion joins both lists. It looks only at the places, because the two scores can't be compared.
+4. Restaurant, days, category and feeling are filters inside both searches. Filtering afterwards could throw away all 20 candidates.
+5. Points that are too far away are left out, so the search can also say "nobody talked about this".
+
+A timed job looks for points without a vector every 10 minutes. So old feedback, a failed call and a new model are the same case and need no extra script. If the AI for vectors is down, the feedback is still finished and on the dashboard.
+
+I measured it with 110 made-up points and 57 questions. 17 of the questions stayed hidden until every setting was fixed:
+
+| Search | recall@8, practice | recall@8, hidden |
+|---|---|---|
+| By meaning | 0.93 | 0.89 |
+| By words | 0.26 | 0.29 |
+| Both | 0.93 | 0.89 |
+
+What I learned from it:
+
+- Joining both was not better than meaning alone on this small set. The search by words stays because it is free and also finds points that have no vector yet.
+- My first version accepted a point with any one word of the question. That moved wrong points up, so now all important words must match.
+- For 3 of the 10 questions that nobody talked about, it still finds something. "Pizza" finds other food. So the assistant must check if the points really answer the question.
+- There is no special vector index yet. Postgres compares every point of the restaurant, which took 53 ms for 5,000 points and 341 ms for 36,000 on my laptop. An index like HNSW is faster but can miss points.
 
 ## How we know if the AI is right
 
@@ -180,7 +210,7 @@ Only owners can add or remove tablets and managers. The API checks the role, and
 
 ## Tech
 
-Next.js, React, TypeScript, Tailwind CSS, Recharts, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
+Next.js, React, TypeScript, Tailwind CSS, Recharts, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL with pgvector, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
 
 ## Run it
 
@@ -241,12 +271,20 @@ uv run python -m app.modules.extraction.cli clip.m4a
 uv run python -m app.modules.extraction.cli --text "Dal अच्छी थी but service slow थी"
 ```
 
+Search in the feedback of a restaurant:
+
+```bash
+uv run python -m app.modules.search.cli "Test Cafe" "drinks that were not hot enough"
+uv run python -m app.modules.search.cli "Test Cafe" "coffee" --sentiment negative --days 30
+```
+
 Score the current prompt, or compare two:
 
 ```bash
 uv run python -m evals.run_extraction
 uv run python -m evals.run_extraction --prompt extract_v1 extract_v2 --runs 3
 uv run python -m evals.run_reports           # the texts of the weekly report
+uv run python -m evals.run_search            # recall@8 of the search
 ```
 
 Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database and upload tests need Docker running, and use their own database and bucket:

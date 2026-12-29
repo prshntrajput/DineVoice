@@ -8,9 +8,13 @@ from app.modules.extraction.service import PROMPTS_DIR
 from app.modules.reports.schemas import WeeklyWords
 from evals import golden_set, review
 from evals.golden_set import Example, Point, load_examples, save_examples
-from evals.metrics import Score, compare, score_by_category
+from evals.metrics import Score, compare, recall_at, reciprocal_rank, score_by_category
 from evals.run_extraction import Pace, run
 from evals.run_reports import WEEKS_FILE, MadeUpWeek, Result
+from evals.run_search import MadeUpPoint, Question, load, mark
+from evals.run_search import Result as SearchResult
+from evals.saved_vectors import TEXTS_PER_MINUTE, SavedVectors
+from tests.fake_embedder import FakeEmbedder
 from tests.unit.test_extraction_service import FakeLlm
 
 GOOD_SERVICE = Point(category="service", aspect="staff", sentiment="positive")
@@ -205,3 +209,70 @@ def test_forbidden_words_are_seen(overall: str, forbidden: list[str]) -> None:
     )
     words = WeeklyWords(overall=overall, complaints=[], praise=[])
     assert Result(week, words, tries=1, rupees=0).forbidden == forbidden
+
+
+# ---------- search ----------
+
+
+def test_recall_looks_only_at_the_first_places() -> None:
+    assert recall_at(8, ["a", "b"], ["x", "a", "b"]) == 1
+    assert recall_at(2, ["a", "b"], ["x", "a", "b"]) == 0.5
+    assert recall_at(8, ["a", "b"], []) == 0
+    # Nobody can show three points in two places, so this is still perfect.
+    assert recall_at(2, ["a", "b", "c"], ["a", "b", "c"]) == 1
+
+
+def test_rank_is_about_the_first_right_point() -> None:
+    assert reciprocal_rank(["a", "b"], ["a", "b"]) == 1
+    assert reciprocal_rank(["a"], ["x", "y", "z", "a"]) == 0.25
+    assert reciprocal_rank(["a"], ["x"]) == 0
+
+
+def test_questions_without_an_answer_are_counted_alone() -> None:
+    def result(expected: list[str], found: list[str]) -> SearchResult:
+        question = Question.model_validate(
+            {
+                "id": "x",
+                "kind": "words",
+                "split": "dev",
+                "question": "x",
+                "filter": {},
+                "expected": expected,
+            }
+        )
+        return SearchResult(question, found)
+
+    marks = mark([result(["a"], ["a"]), result(["a"], []), result([], []), result([], ["a"])])
+    assert (marks.recall, marks.rank, marks.quiet) == (0.5, 0.5, 0.5)
+
+
+def test_the_search_questions_are_possible() -> None:
+    """A wrong label would punish a search that is right."""
+    points = {point.id: point for point in load("points_v1.jsonl", MadeUpPoint)}
+    questions = load("questions_v1.jsonl", Question)
+
+    assert len({question.question + str(question.filter) for question in questions}) == 57
+    for question in questions:
+        wanted = question.filter
+        assert len(question.expected) <= 8
+        assert bool(question.expected) == (question.kind != "nothing")
+        for point in (points[name] for name in question.expected):
+            assert wanted.category in (None, point.category), question.id
+            assert wanted.sentiment in (None, point.sentiment), question.id
+            assert wanted.last_days is None or point.days_ago < wanted.last_days, question.id
+
+
+@pytest.mark.anyio
+async def test_saved_vectors_are_made_once_and_respect_the_limit(
+    tmp_path: Path, waits: list[float]
+) -> None:
+    embedder = FakeEmbedder()
+    texts = [f"text {number}" for number in range(TEXTS_PER_MINUTE + 1)]
+
+    first = await SavedVectors(embedder, tmp_path).of_texts(texts)
+    again = await SavedVectors(embedder, tmp_path).of_texts(texts)
+    await SavedVectors(embedder, tmp_path).of_questions([texts[0]])
+
+    assert first == again
+    assert [len(call) for call in embedder.calls] == [45, 45, 1, 1]  # the last one: a question
+    assert waits == [60]

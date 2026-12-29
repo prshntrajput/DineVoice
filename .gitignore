@@ -43,3 +43,6 @@ node_modules/
 .DS_Store
 .vscode/
 .idea/
+
+# Vectors that the search eval made before
+backend/evals/saved/
