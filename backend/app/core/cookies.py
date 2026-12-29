@@ -14,7 +14,7 @@ def set_secret_cookie(response: Response, name: str, token: str, lasts: timedelt
         token,
         max_age=int(lasts.total_seconds()),
         httponly=True,  # JavaScript can't read it
-        secure=True,  # only over HTTPS. Browsers make an exception for http://localhost
+        secure=True,  # only over HTTPS. Chrome also accepts http://localhost, Safari does not
         samesite="lax",  # other websites can't send it along with their forms
     )
 
