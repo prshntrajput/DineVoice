@@ -20,12 +20,6 @@ SERVICE = ("service", "service", "positive", "The service was good.", "service �
 WORDS = "😀 Service अच्छी थी, but Coffee ठंडी थी!"
 
 
-@pytest.fixture
-async def boss(api: httpx.AsyncClient) -> httpx.AsyncClient:
-    await log_in(api, "My Cafe", "owner@example.com", "owner")
-    return api
-
-
 async def add(
     owner: AsyncEngine,
     *points: tuple[str, ...],

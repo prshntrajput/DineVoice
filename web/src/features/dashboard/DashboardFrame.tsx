@@ -16,7 +16,9 @@ import { ApiError } from "@/lib/api/client";
 import { problemText } from "@/lib/api/problems";
 import { Button, ProblemNote } from "@/lib/ui";
 
+const HOME = "/dashboard";
 const PAGES = [
+  { href: HOME, name: "Home" },
   { href: "/dashboard/feedback", name: "Feedback" },
   { href: "/dashboard/review", name: "Review" },
   { href: "/dashboard/settings", name: "Settings" },
@@ -80,12 +82,13 @@ function Frame({ children }: { children: ReactNode }) {
       <header className="bg-leaf text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
           <p className="text-xl font-bold">{me.data.restaurant}</p>
-          <nav className="flex gap-6">
+          {/* On a phone, the pages get a row of their own. */}
+          <nav className="order-last flex w-full gap-6 sm:order-none sm:w-auto">
             {PAGES.map(({ href, name }) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={path.startsWith(href) ? "page" : undefined}
+                aria-current={isOpen(href, path) ? "page" : undefined}
                 className="border-b-4 border-transparent py-1 aria-[current=page]:border-haldi aria-[current=page]:font-bold"
               >
                 {name}
@@ -104,6 +107,11 @@ function Frame({ children }: { children: ReactNode }) {
       </main>
     </div>
   );
+}
+
+/** All addresses start with the one of the home page, so that one must fit exactly. */
+function isOpen(href: string, path: string): boolean {
+  return href === HOME ? path === HOME : path.startsWith(href);
 }
 
 function isStatus(error: unknown, status: number): boolean {

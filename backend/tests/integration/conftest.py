@@ -176,3 +176,10 @@ async def two_restaurants(owner: AsyncEngine) -> tuple[RestaurantForTest, Restau
             ):
                 await connection.execute(text(statement), values)
     return first, second
+
+
+@pytest.fixture
+async def boss(api: httpx.AsyncClient) -> httpx.AsyncClient:
+    """The API client, logged in as the owner of "My Cafe"."""
+    await log_in(api, "My Cafe", "owner@example.com", "owner")
+    return api

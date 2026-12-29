@@ -12,6 +12,7 @@ from app.core.db import Database, create_engine
 from app.core.queue import RedisJobQueue, create_broker
 from app.core.rate_limit import RateLimiter
 from app.dependencies import check_origin
+from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.managers import ManagerService
 from app.modules.auth.passwords import Passwords
 from app.modules.auth.router import managers_router
@@ -73,4 +74,5 @@ api.include_router(managers_router)
 api.include_router(devices_router)
 api.include_router(feedback_router)
 api.include_router(restaurant_router)
+api.include_router(analytics_router)
 app.include_router(api)

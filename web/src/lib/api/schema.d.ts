@@ -317,6 +317,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Summary
+         * @description The last days with today, and the same number of days before.
+         */
+        get: operations["get_summary_api_v1_analytics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trend
+         * @description One entry for each day, also for days without feedback.
+         */
+        get: operations["get_trend_api_v1_analytics_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -325,6 +365,28 @@ export interface components {
         AudioLink: {
             /** Url */
             url: string;
+        };
+        /**
+         * Counts
+         * @description Each number counts feedbacks. Someone who complains about two things is one customer.
+         */
+        Counts: {
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            /** Feedbacks */
+            feedbacks: number;
+            /** With Complaint */
+            with_complaint: number;
+            /** With Praise */
+            with_praise: number;
         };
         /** ErrorAnswer */
         ErrorAnswer: {
@@ -593,6 +655,17 @@ export interface components {
              */
             status: "queued" | "done";
         };
+        /** Summary */
+        Summary: {
+            now: components["schemas"]["Counts"];
+            before: components["schemas"]["Counts"];
+            /** Not Read */
+            not_read: number;
+            /** Complaints */
+            complaints: components["schemas"]["Topic"][];
+            /** Praise */
+            praise: components["schemas"]["Topic"][];
+        };
         /** Tablet */
         Tablet: {
             /**
@@ -622,6 +695,35 @@ export interface components {
              * Format: uuid
              */
             restaurant_id: string;
+        };
+        /**
+         * Topic
+         * @description How many customers said it, for example 3 about cold coffee.
+         */
+        Topic: {
+            /** Name */
+            name: string;
+            /** Now */
+            now: number;
+            /** Before */
+            before: number;
+        };
+        /** Trend */
+        Trend: {
+            /** Days */
+            days: components["schemas"]["TrendDay"][];
+        };
+        /** TrendDay */
+        TrendDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Feedbacks */
+            feedbacks: number;
+            /** With Complaint */
+            with_complaint: number;
         };
         /** UploadAnswer */
         UploadAnswer: {
@@ -1243,6 +1345,7 @@ export interface operations {
                 status?: ("queued" | "processing" | "done" | "needs_review" | "failed") | null;
                 category?: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other") | null;
                 sentiment?: ("positive" | "negative" | "neutral") | null;
+                aspect?: string | null;
                 from_day?: string | null;
                 to_day?: string | null;
                 cursor?: string | null;
@@ -1581,6 +1684,87 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_analytics_summary_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_trend_api_v1_analytics_trend_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                category?: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trend"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

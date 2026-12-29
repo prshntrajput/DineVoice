@@ -48,6 +48,18 @@ export function FeedbackList() {
         />
       </div>
 
+      {filters.aspect && (
+        <p className="mt-5">
+          Only about <strong>{filters.aspect}</strong>.{" "}
+          <button
+            onClick={() => setFilters({ aspect: "" })}
+            className="underline underline-offset-4"
+          >
+            Show all topics
+          </button>
+        </p>
+      )}
+
       <div className="mt-8">
         <FeedbackPages
           filters={filters}
@@ -81,6 +93,7 @@ function useFilters(): [Filters, (changes: Partial<Filters>) => void] {
     status: allowed("status", STATUSES),
     category: allowed("category", CATEGORIES),
     sentiment: allowed("sentiment", SENTIMENTS),
+    aspect: address.get("aspect") ?? "",
     from_day: address.get("from_day") ?? "",
     to_day: address.get("to_day") ?? "",
   };

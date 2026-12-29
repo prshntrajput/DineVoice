@@ -13,6 +13,8 @@ export type Filters = {
   status: Status | "";
   category: Category | "";
   sentiment: Sentiment | "";
+  /** An exact topic, like "coffee". The home page links to it. */
+  aspect: string;
   from_day: string;
   to_day: string;
 };
@@ -21,6 +23,7 @@ export const NO_FILTERS: Filters = {
   status: "",
   category: "",
   sentiment: "",
+  aspect: "",
   from_day: "",
   to_day: "",
 };

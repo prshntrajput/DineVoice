@@ -2,10 +2,11 @@
 
 import base64
 import binascii
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from app.core.days import start_of
 from app.core.db import Database
 from app.core.errors import BadInput, NotFound
 from app.modules.extraction.evidence import find_in_transcript
@@ -40,8 +41,8 @@ class FeedbackReader:
                 session,
                 restaurant_id,
                 wanted,
-                since=start_of(wanted.from_day, zone),
-                until=start_of(wanted.to_day, zone, days_later=1),
+                since=start_of(wanted.from_day, zone) if wanted.from_day else None,
+                until=start_of(wanted.to_day, zone, days_later=1) if wanted.to_day else None,
                 after=read_cursor(wanted.cursor),
                 limit=PAGE_SIZE + 1,
             )
@@ -109,13 +110,6 @@ class FeedbackReader:
         if row.audio_key is None:
             raise NotFound("audio_deleted")
         return AudioLink(url=await self._storage.link(row.audio_key, LINK_WORKS_FOR))
-
-
-def start_of(day: date | None, zone: ZoneInfo, days_later: int = 0) -> datetime | None:
-    """Midnight in the restaurant, not in UTC. In India a day starts 5.5 hours earlier."""
-    if day is None:
-        return None
-    return datetime.combine(day + timedelta(days=days_later), time.min, tzinfo=zone)
 
 
 def write_cursor(created_at: datetime, feedback_id: UUID) -> str:

@@ -16,9 +16,10 @@ test("an owner logs in, sees the feedback and logs out", async ({ page }) => {
 
   await page.getByLabel("Password").fill("right password");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByText("Good service, but cold coffee.")).toBeVisible();
+  await expect(page).toHaveURL("/dashboard");
   await expect(page.getByText("Test Cafe")).toBeVisible();
 
+  await page.getByRole("link", { name: "Feedback", exact: true }).click();
   await page.getByText("Good service, but cold coffee.").click();
   await expect(page).toHaveURL(DETAIL);
   await page.getByRole("button", { name: "Log out" }).click();
@@ -39,7 +40,7 @@ test("a logout that did not work is not hidden", async ({ page }) => {
 
 test("the list shows days as people in the restaurant count them", async ({ page }) => {
   await FakeDashboard.start(page);
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/feedback");
   await expect(page.getByRole("heading", { name: "21 December" })).toBeVisible();
   await expect(page.getByText("12:30 am")).toBeVisible();
   await expect(page.getByText("Bad: coffee")).toBeVisible();

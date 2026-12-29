@@ -44,6 +44,22 @@ export const COFFEE: Detail = {
   ],
 };
 
+function counts(from_day: string, to_day: string, numbers: number[]): Schemas["Counts"] {
+  const [feedbacks, with_complaint, with_praise] = numbers;
+  return { from_day, to_day, feedbacks, with_complaint, with_praise };
+}
+
+export const NUMBERS: Schemas["Summary"] = {
+  now: counts("2026-12-15", "2026-12-21", [20, 6, 14]),
+  before: counts("2026-12-08", "2026-12-14", [10, 5, 4]),
+  not_read: 0,
+  complaints: [
+    { name: "coffee", now: 3, before: 1 },
+    { name: "waiting time for the bill", now: 1, before: 0 },
+  ],
+  praise: [{ name: "paneer tikka", now: 9, before: 2 }],
+};
+
 /** The AI gave up on this one, so it has only the customer's words. */
 export function unread(id: string): Detail {
   return { ...COFFEE, id, status: "needs_review", summary: null, points: [] };
@@ -57,6 +73,7 @@ export class FakeDashboard {
   tablets: Schemas["Tablet"][] = [{ id: "t1", name: "Table 1", status: "paired" }];
   managers: Schemas["Manager"][] = [{ id: "m1", email: "asha@example.com" }];
   menuWords = ["ghee", "kadhi"];
+  numbers = NUMBERS;
   /** Every request, like "GET /feedback?sentiment=negative". */
   asked: string[] = [];
   /** The last thing that a form sent. */
@@ -109,6 +126,8 @@ export class FakeDashboard {
       this.menuWords = (this.sent as Schemas["MenuWords"]).words;
       return route.fulfill({ status: 204 });
     }
+    if (call === "GET /analytics/summary") return route.fulfill({ json: this.numbers });
+    if (call === "GET /analytics/trend") return route.fulfill({ json: trend(url.searchParams) });
     if (path.endsWith("/review")) return this.review(route, path.split("/")[2]);
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
     if (path.endsWith("/audio")) {
@@ -178,6 +197,19 @@ export class FakeDashboard {
       next_cursor: start + 2 < all.length ? String(start + 2) : null,
     };
   }
+}
+
+/** The last day is 21 December: 5 feedbacks, 2 with a complaint. Every third day is quiet. */
+function trend(query: URLSearchParams): Schemas["Trend"] {
+  const length = Number(query.get("days"));
+  const days = Array.from({ length }, (_, n) => {
+    const ago = length - 1 - n;
+    const day = new Date(Date.UTC(2026, 11, 21 - ago)).toISOString().slice(0, 10);
+    const feedbacks = ago % 3 === 2 ? 0 : 5 + (ago % 4);
+    const with_complaint = feedbacks && !query.has("category") ? 2 + (ago % 2) : 0;
+    return { day, feedbacks, with_complaint };
+  });
+  return { days };
 }
 
 function refuse(route: Route, status: number, code: string): Promise<void> {

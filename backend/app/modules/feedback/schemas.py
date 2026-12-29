@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.text import SafeText
 from app.modules.extraction.schemas import Category, Sentiment
 from app.modules.feedback.models import Source, Status
 
@@ -40,6 +41,8 @@ class FeedbackFilter(BaseModel):
     status: Status | None = None
     category: Category | None = None
     sentiment: Sentiment | None = None
+    # The exact topic, like "coffee". The home page uses it to show who is behind a number.
+    aspect: SafeText | None = Field(default=None, max_length=60)
     from_day: date | None = None
     # Python can't count further than the year 9999.
     to_day: date | None = Field(default=None, lt=date(9999, 1, 1))

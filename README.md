@@ -31,7 +31,8 @@ This project is in progress.
 - [x] Dashboard: feedback list, and one feedback with its proof
 - [x] Settings: tablets, managers and menu words
 - [x] Correcting feedback the AI could not read
-- [ ] Dashboard: trends and weekly report
+- [x] Home page with counts and trends
+- [ ] Weekly report
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -44,6 +45,14 @@ The customer sees one big button, a thali. They read a short privacy notice, spe
 - Chrome records WebM and iPhones record MP4. Both work.
 
 ## The dashboard
+
+The first page says how it is going: "6 of 20 customers had a complaint. That is 30%. In the 7 days before, it was 50% (5 of 10)."
+
+- Postgres counts, never the AI. A test makes random feedback, counts it again by hand, and both must be equal.
+- One customer counts once, even if they complain about the coffee three times.
+- A share never stands alone, because "50%" can mean 1 of 2. What nobody has read yet is not counted, and the page says so.
+- A click on a number opens exactly the feedbacks behind it.
+- Red and green are never in one chart, because many people can't tell them apart.
 
 The owner opens one feedback and sees what the customer said next to what the AI understood. Every point is marked in the customer's own words, like with a yellow pen, and one click plays the recording. So nobody has to trust the AI blindly.
 
@@ -159,7 +168,7 @@ Only owners can add or remove tablets and managers. The API checks the role, and
 
 ## Tech
 
-Next.js, React, TypeScript, Tailwind CSS, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
+Next.js, React, TypeScript, Tailwind CSS, Recharts, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
 
 ## Run it
 

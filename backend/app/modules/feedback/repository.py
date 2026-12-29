@@ -128,14 +128,16 @@ async def list_page(
         query = query.where(Feedback.created_at < until)
     if after:
         query = query.where(tuple_(Feedback.created_at, Feedback.id) < tuple_(*after))
-    if wanted.category or wanted.sentiment:
-        # Both must be true for the same point. "Bad service" must not find a feedback with
+    if wanted.category or wanted.sentiment or wanted.aspect:
+        # All must be true for the same point. "Bad service" must not find a feedback with
         # good service and bad coffee.
         fits = [ObservationRow.feedback_id == Feedback.id]
         if wanted.category:
             fits.append(ObservationRow.category == wanted.category)
         if wanted.sentiment:
             fits.append(ObservationRow.sentiment == wanted.sentiment)
+        if wanted.aspect:
+            fits.append(ObservationRow.aspect == wanted.aspect)
         query = query.where(exists().where(*fits))
     return (await session.execute(query)).all()
 
