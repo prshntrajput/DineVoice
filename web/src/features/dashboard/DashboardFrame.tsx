@@ -21,6 +21,7 @@ const PAGES = [
   { href: HOME, name: "Home" },
   { href: "/dashboard/feedback", name: "Feedback" },
   { href: "/dashboard/review", name: "Review" },
+  { href: "/dashboard/reports", name: "Reports" },
   { href: "/dashboard/settings", name: "Settings" },
 ];
 
@@ -83,7 +84,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
           <p className="text-xl font-bold">{me.data.restaurant}</p>
           {/* On a phone, the pages get a row of their own. */}
-          <nav className="order-last flex w-full gap-6 sm:order-none sm:w-auto">
+          <nav className="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto">
             {PAGES.map(({ href, name }) => (
               <Link
                 key={href}

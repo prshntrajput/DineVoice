@@ -357,6 +357,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description The newest week first, for one year.
+         */
+        get: operations["list_reports_api_v1_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_v1_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -400,6 +437,23 @@ export interface components {
             message: string;
             /** Request Id */
             request_id: string;
+        };
+        /** ExampleInReport */
+        ExampleInReport: {
+            /**
+             * Feedback Id
+             * Format: uuid
+             */
+            feedback_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Observation */
+            observation: string;
+            /** Evidence */
+            evidence: string;
         };
         /** FeedbackAnalysis */
         FeedbackAnalysis: {
@@ -633,6 +687,28 @@ export interface components {
              */
             sentiment: "positive" | "negative" | "neutral";
         };
+        /** ReportInList */
+        ReportInList: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            /** Feedbacks */
+            feedbacks: number;
+            /** With Complaint */
+            with_complaint: number;
+        };
         /** RestaurantSettings */
         RestaurantSettings: {
             /** Name */
@@ -708,6 +784,19 @@ export interface components {
             /** Before */
             before: number;
         };
+        /** TopicInReport */
+        TopicInReport: {
+            /** Name */
+            name: string;
+            /** Now */
+            now: number;
+            /** Before */
+            before: number;
+            /** Examples */
+            examples: components["schemas"]["ExampleInReport"][];
+            /** Sentence */
+            sentence: string | null;
+        };
         /** Trend */
         Trend: {
             /** Days */
@@ -738,6 +827,34 @@ export interface components {
              * @constant
              */
             status: "queued";
+        };
+        /** WeeklyReport */
+        WeeklyReport: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            now: components["schemas"]["Counts"];
+            before: components["schemas"]["Counts"];
+            /** Not Read */
+            not_read: number;
+            /**
+             * Words Status
+             * @enum {string}
+             */
+            words_status: "waiting" | "done" | "too_few" | "failed";
+            /** Overall */
+            overall: string | null;
+            /** Complaints */
+            complaints: components["schemas"]["TopicInReport"][];
+            /** Praise */
+            praise: components["schemas"]["TopicInReport"][];
         };
     };
     responses: never;
@@ -1765,6 +1882,84 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    list_reports_api_v1_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportInList"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

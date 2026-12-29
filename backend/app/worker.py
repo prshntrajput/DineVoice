@@ -11,9 +11,10 @@ from taskiq import TaskiqDepends, TaskiqEvents, TaskiqState
 import app.tables  # noqa: F401 - SQLAlchemy must know all tables before the first query
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
-from app.core.queue import PROCESS_FEEDBACK, RedisJobQueue, create_broker
+from app.core.queue import MAKE_REPORT, PROCESS_FEEDBACK, RedisJobQueue, create_broker
 from app.modules.pipeline.sweeper import Sweeper
-from app.services import create_pipeline
+from app.modules.reports.service import ask_for_reports
+from app.services import create_pipeline, create_report_maker
 
 broker = create_broker(get_settings())
 
@@ -25,8 +26,11 @@ async def start(state: TaskiqState) -> None:
         raise RuntimeError("Set SWEEPER_DATABASE_URL first. See .env.example")
     state.engine = create_engine(settings.database_url)
     state.sweeper_engine = create_engine(settings.sweeper_database_url, pool_size=1)
-    state.pipeline = create_pipeline(settings, Database(state.engine))
-    state.sweeper = Sweeper(state.sweeper_engine, RedisJobQueue(broker))
+    state.database = Database(state.engine)
+    state.jobs = RedisJobQueue(broker)
+    state.pipeline = create_pipeline(settings, state.database)
+    state.reports = create_report_maker(settings, state.database)
+    state.sweeper = Sweeper(state.sweeper_engine, state.jobs)
 
 
 @broker.on_event(TaskiqEvents.WORKER_SHUTDOWN)
@@ -46,3 +50,15 @@ async def process_feedback(
 async def sweep(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
     """Every minute. Two sweeps at the same time are fine."""
     await state.sweeper.sweep()
+
+
+@broker.task(MAKE_REPORT)
+async def make_report(restaurant_id: UUID, state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
+    await state.reports.make(restaurant_id)
+
+
+@broker.task("weekly_reports", schedule=[{"cron": "0 * * * *"}])
+async def weekly_reports(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
+    """Every hour, because Monday morning comes at a different time in each country. If the AI or
+    this job was down on Monday, the next hour does it."""
+    await ask_for_reports(state.database, state.jobs)

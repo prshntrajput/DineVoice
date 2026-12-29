@@ -69,6 +69,6 @@ class Database:
 
     @asynccontextmanager
     async def before_restaurant_is_known(self) -> AsyncIterator[AsyncSession]:
-        """Only for finding out who is calling. Tables with customer data look empty here."""
+        """For finding out who is calling or which restaurants exist. Customer data is hidden."""
         async with self._sessions.begin() as session:
             yield session

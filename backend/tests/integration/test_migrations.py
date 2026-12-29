@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.modules.auth.models import Role
 from app.modules.extraction.schemas import Category, Sentiment
 from app.modules.feedback.models import Source, Status
+from app.modules.reports.models import WordsStatus
 
 
 def test_the_tables_in_code_and_in_the_database_are_the_same(migrations: Config) -> None:
@@ -30,6 +31,7 @@ def test_the_way_back_works_too(migrations: Config) -> None:
         ("ck_observations_source", Source),
         ("ck_feedback_status", Status),
         ("ck_users_role", Role),
+        ("ck_reports_words_status", WordsStatus),
     ],
 )
 async def test_the_database_accepts_the_same_words_as_the_code(

@@ -1,9 +1,9 @@
 """Text goes in, checked observations come out."""
 
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.text import has_only_latin_letters, without_tags
 from app.core.tracing import trace_labels
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import FeedbackAnalysis
@@ -81,11 +81,6 @@ def find_problems(answer: LlmAnswer[FeedbackAnalysis], transcript: str) -> list[
     return invented + not_english
 
 
-def has_only_latin_letters(text: str) -> bool:
-    """English and names like "crème brûlée" are fine. Hindi letters are not."""
-    return all(unicodedata.name(char, "").startswith("LATIN") for char in text if char.isalpha())
-
-
 def build_message(transcript: str, problems: list[str]) -> str:
     message = f"<transcript>{without_tags(transcript)}</transcript>"
     if problems:
@@ -95,8 +90,3 @@ def build_message(transcript: str, problems: list[str]) -> str:
             f"Answer again and fix them.\n<problems>\n{lines}\n</problems>"
         )
     return message
-
-
-def without_tags(text: str) -> str:
-    """Nobody can close our <transcript> tag early and write text outside of it."""
-    return text.replace("<", " ").replace(">", " ")

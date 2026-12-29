@@ -24,6 +24,7 @@ from app.modules.feedback.reading import FeedbackReader
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
+from app.modules.reports.router import router as reports_router
 from app.modules.restaurants.router import router as restaurant_router
 from app.providers.s3_storage import S3Storage, create_s3_client
 
@@ -75,4 +76,5 @@ api.include_router(devices_router)
 api.include_router(feedback_router)
 api.include_router(restaurant_router)
 api.include_router(analytics_router)
+api.include_router(reports_router)
 app.include_router(api)

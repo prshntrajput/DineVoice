@@ -7,6 +7,8 @@ from app.core.db import Database
 from app.core.tracing import create_tracer
 from app.modules.extraction.service import ExtractionService
 from app.modules.pipeline.service import FeedbackPipeline
+from app.modules.reports.service import ReportMaker
+from app.modules.reports.writer import ReportWriter
 from app.modules.transcription.service import TranscriptionService
 from app.modules.usage.meter import UsageLog, UsageMeter
 from app.providers.llm import create_llm
@@ -41,3 +43,8 @@ def create_pipeline(settings: Settings, database: Database) -> FeedbackPipeline:
         llm=create_llm(settings, create_tracer(settings)),
         settings=settings,
     )
+
+
+def create_report_maker(settings: Settings, database: Database) -> ReportMaker:
+    llm = create_llm(settings, create_tracer(settings))
+    return ReportMaker(database, ReportWriter(llm, settings.report_prompt))

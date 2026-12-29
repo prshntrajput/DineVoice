@@ -1,9 +1,11 @@
 import Link from "next/link";
-import type { Counts, Summary } from "./api";
+import type { Counts } from "./api";
 import { linkToProof, percent } from "./numbers";
 
+type Props = { summary: { now: Counts; before: Counts; not_read: number }; days: number };
+
 /** The most important fact as a sentence. Count and share together, so 1 of 2 can't look big. */
-export function Headline({ summary, days }: { summary: Summary; days: number }) {
+export function Headline({ summary, days }: Props) {
   const { now, before, not_read } = summary;
   return (
     <section>

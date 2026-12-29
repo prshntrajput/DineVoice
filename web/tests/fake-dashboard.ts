@@ -60,6 +60,45 @@ export const NUMBERS: Schemas["Summary"] = {
   praise: [{ name: "paneer tikka", now: 9, before: 2 }],
 };
 
+const COLD_COFFEE = {
+  feedback_id: COFFEE.id,
+  created_at: COFFEE.created_at,
+  observation: "The coffee was cold.",
+  evidence: "coffee ठंडी थी",
+};
+
+export const REPORT: Schemas["WeeklyReport"] = {
+  id: "bbbbbbbb-0000-0000-0000-000000000001",
+  created_at: "2026-12-28T00:30:00Z",
+  now: counts("2026-12-21", "2026-12-27", [20, 12, 9]),
+  before: counts("2026-12-14", "2026-12-20", [18, 5, 8]),
+  not_read: 0,
+  words_status: "done",
+  overall: "12 of 20 customers had a complaint. They liked the paneer tikka most.",
+  complaints: [
+    {
+      name: "coffee",
+      now: 6,
+      before: 4,
+      sentence: "Customers reported cold or weak coffee.",
+      examples: [
+        COLD_COFFEE,
+        { ...COLD_COFFEE, feedback_id: "f2", observation: "It was weak.", evidence: "फीकी coffee" },
+      ],
+    },
+    { name: "waiting time for the bill", now: 3, before: 0, sentence: "They waited.", examples: [] },
+  ],
+  praise: [
+    {
+      name: "paneer tikka",
+      now: 5,
+      before: 5,
+      sentence: "Customers liked the taste.",
+      examples: [{ ...COLD_COFFEE, feedback_id: "f3", observation: "Tasty.", evidence: "मज़ा आ गया" }],
+    },
+  ],
+};
+
 /** The AI gave up on this one, so it has only the customer's words. */
 export function unread(id: string): Detail {
   return { ...COFFEE, id, status: "needs_review", summary: null, points: [] };
@@ -74,6 +113,7 @@ export class FakeDashboard {
   managers: Schemas["Manager"][] = [{ id: "m1", email: "asha@example.com" }];
   menuWords = ["ghee", "kadhi"];
   numbers = NUMBERS;
+  reports: Schemas["WeeklyReport"][] = [REPORT];
   /** Every request, like "GET /feedback?sentiment=negative". */
   asked: string[] = [];
   /** The last thing that a form sent. */
@@ -128,6 +168,7 @@ export class FakeDashboard {
     }
     if (call === "GET /analytics/summary") return route.fulfill({ json: this.numbers });
     if (call === "GET /analytics/trend") return route.fulfill({ json: trend(url.searchParams) });
+    if (path.startsWith("/reports")) return this.aboutReports(route, path.split("/")[2]);
     if (path.endsWith("/review")) return this.review(route, path.split("/")[2]);
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
     if (path.endsWith("/audio")) {
@@ -185,6 +226,15 @@ export class FakeDashboard {
       return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: this.managers });
+  }
+
+  private aboutReports(route: Route, id?: string): Promise<void> {
+    if (!id) {
+      const list = this.reports.map(({ id, now }) => ({ id, ...now }));
+      return route.fulfill({ json: list });
+    }
+    const found = this.reports.find((report) => report.id === id);
+    return found ? route.fulfill({ json: found }) : refuse(route, 404, "report_not_found");
   }
 
   /** Two on each page. The cursor is simply the place in the list. */

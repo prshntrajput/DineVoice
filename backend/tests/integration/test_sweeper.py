@@ -26,12 +26,16 @@ FUTURE = "now() + interval '1 minute'"
 class FakeQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[UUID, UUID]] = []
+        self.reports: list[UUID] = []
         self.is_down = False
 
     async def add_feedback(self, restaurant_id: UUID, feedback_id: UUID) -> None:
         if self.is_down:
             raise TemporaryProviderError("queue_unavailable")
         self.jobs.append((restaurant_id, feedback_id))
+
+    async def add_report(self, restaurant_id: UUID) -> None:
+        self.reports.append(restaurant_id)
 
 
 @pytest.fixture
@@ -188,10 +192,13 @@ async def test_the_sweeper_can_not_read_what_customers_said(
             await connection.execute(select(func.count()).select_from(text(table)))
 
 
-def test_the_scheduler_sweeps_every_minute() -> None:
+def test_the_scheduler_starts_the_timed_jobs() -> None:
     from app.scheduler import scheduler
 
     source = scheduler.sources[0]
     asyncio.run(source.startup())
     schedules = asyncio.run(source.get_schedules())
-    assert [(job.task_name, job.cron) for job in schedules] == [("sweep", "* * * * *")]
+    assert {job.task_name: job.cron for job in schedules} == {
+        "sweep": "* * * * *",
+        "weekly_reports": "0 * * * *",
+    }

@@ -21,6 +21,7 @@ from app.core.errors import TemporaryProviderError
 
 QUEUE_NAME = "dinevoice"
 PROCESS_FEEDBACK = "process_feedback"
+MAKE_REPORT = "make_report"
 MAX_WAIT_SECONDS = 2
 # One question to Redis, "is there a job?", must end before the connection times out.
 LISTEN_SECONDS = 3
@@ -63,11 +64,17 @@ class RedisJobQueue:
         self._broker = broker
 
     async def add_feedback(self, restaurant_id: UUID, feedback_id: UUID) -> None:
+        await self._add(PROCESS_FEEDBACK, restaurant_id, feedback_id)
+
+    async def add_report(self, restaurant_id: UUID) -> None:
+        await self._add(MAKE_REPORT, restaurant_id)
+
+    async def _add(self, name: str, *ids: UUID) -> None:
         # We send the job by its name. So the API does not load the worker and its AI packages.
-        job: AsyncKicker[[str, str], None] = AsyncKicker(PROCESS_FEEDBACK, self._broker, labels={})
+        job: AsyncKicker[..., None] = AsyncKicker(name, self._broker, labels={})
         try:
             # A customer is waiting, so a slow Redis must not hold us up.
             async with asyncio.timeout(MAX_WAIT_SECONDS):
-                await job.kiq(str(restaurant_id), str(feedback_id))
+                await job.kiq(*map(str, ids))
         except (TaskiqError, TimeoutError) as error:
             raise TemporaryProviderError("queue_unavailable") from error

@@ -19,6 +19,12 @@ async def get_settings_of(database: Database, restaurant_id: UUID) -> Restaurant
     return RestaurantSettings(name=name, timezone=timezone, menu_words=menu_words)
 
 
+async def list_restaurant_ids(database: Database) -> list[UUID]:
+    """All of them, for jobs that every restaurant needs. No customer data is read here."""
+    async with database.before_restaurant_is_known() as session:
+        return list(await session.scalars(select(Restaurant.id).order_by(Restaurant.id)))
+
+
 async def change_menu_words(database: Database, restaurant_id: UUID, words: list[str]) -> None:
     """Dish names that help the speech model. They work from the next recording on."""
     async with database.for_restaurant(restaurant_id) as session:

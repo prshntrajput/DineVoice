@@ -13,6 +13,7 @@ const PROBLEMS: Record<string, string> = {
   tablet_not_found: "This tablet was already removed. Load the page again.",
   manager_not_found: "This manager was already removed. Load the page again.",
   feedback_not_found: "This feedback does not exist.",
+  report_not_found: "This report does not exist.",
   audio_deleted: "The recording was deleted. We keep it for 30 days.",
   evidence_not_in_transcript: "The customer's words must be copied exactly from the text.",
   not_in_english: "Write the topic and the sentence in English letters.",

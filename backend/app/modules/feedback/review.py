@@ -4,10 +4,10 @@ from uuid import UUID
 
 from app.core.db import Database
 from app.core.errors import BadInput, Conflict, NotFound
+from app.core.text import has_only_latin_letters
 from app.modules.auth.service import KnownUser
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import FeedbackAnalysis
-from app.modules.extraction.service import has_only_latin_letters
 from app.modules.feedback import repository
 from app.modules.feedback.jobs import ask_for_processing
 from app.modules.feedback.observations import replace_observations

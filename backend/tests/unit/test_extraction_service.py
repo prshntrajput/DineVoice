@@ -24,7 +24,7 @@ class FakeLlm:
     provider = "fake"
     model = "gemini-3.5-flash-lite"
 
-    def __init__(self, *answers: FeedbackAnalysis | str | Exception) -> None:
+    def __init__(self, *answers: BaseModel | str | Exception) -> None:
         self.answers = list(answers)
         self.rules: list[str] = []
         self.messages: list[str] = []

@@ -150,7 +150,7 @@ class RestaurantForTest:
 
 @pytest.fixture
 async def two_restaurants(owner: AsyncEngine) -> tuple[RestaurantForTest, RestaurantForTest]:
-    """Each one has a tablet, one feedback, its transcript, one observation and one AI call."""
+    """Each one has a tablet, one feedback with its words, one AI call and one report."""
     first, second = (RestaurantForTest(uuid4(), uuid4(), uuid4()) for _ in range(2))
     async with owner.begin() as connection:
         for restaurant in (first, second):
@@ -173,6 +173,8 @@ async def two_restaurants(owner: AsyncEngine) -> tuple[RestaurantForTest, Restau
                 " 'food_quality', 'dal', 'negative', 'Dal was cold', 'Dal was cold', now())",
                 "INSERT INTO ai_usage (restaurant_id, step, provider, model, cost_inr,"
                 " latency_ms, ok) VALUES (:restaurant, 'extract', 'fake', 'fake', 0.05, 10, true)",
+                "INSERT INTO reports (restaurant_id, period_start, period_end, facts, words_status)"
+                " VALUES (:restaurant, '2026-12-14', '2026-12-20', '{}', 'too_few')",
             ):
                 await connection.execute(text(statement), values)
     return first, second

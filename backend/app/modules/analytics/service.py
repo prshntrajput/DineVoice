@@ -17,9 +17,21 @@ async def summary(database: Database, restaurant_id: UUID, days: int) -> Summary
     zone = ZoneInfo((await get_settings_of(database, restaurant_id)).timezone)
     today = datetime.now(zone).date()  # today counts as a full day
     first_day = today - timedelta(days=days - 1)
-    first_day_before = first_day - timedelta(days=days)
+    return await summary_of_days(database, restaurant_id, zone, first_day, today, TOP)
+
+
+async def summary_of_days(
+    database: Database,
+    restaurant_id: UUID,
+    zone: ZoneInfo,
+    first_day: date,
+    last_day: date,
+    top: int,
+) -> Summary:
+    """These days, and the same number of days right before them."""
+    first_day_before = first_day - (last_day - first_day) - timedelta(days=1)
     before, since = start_of(first_day_before, zone), start_of(first_day, zone)
-    until = start_of(today, zone, days_later=1)
+    until = start_of(last_day, zone, days_later=1)
 
     async with database.for_restaurant(restaurant_id) as session:
         *now, not_read = await queries.count_feedback(session, restaurant_id, since, until)
@@ -32,12 +44,12 @@ async def summary(database: Database, restaurant_id: UUID, days: int) -> Summary
                 before=before,
                 since=since,
                 until=until,
-                limit=TOP,
+                limit=top,
             )
             for sentiment in ("negative", "positive")
         ]
     return Summary(
-        now=counts(first_day, today, *now),
+        now=counts(first_day, last_day, *now),
         before=counts(first_day_before, first_day - timedelta(days=1), *earlier),
         not_read=not_read,
         complaints=[Topic(name=name, now=now, before=old) for name, now, old in complaints],

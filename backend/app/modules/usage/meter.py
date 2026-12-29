@@ -69,9 +69,11 @@ class UsageFile(UsageList):
 
 
 class UsageTable:
-    """Saves the calls for one feedback in the database."""
+    """Saves the calls in the database. A weekly report belongs to no single feedback."""
 
-    def __init__(self, database: Database, restaurant_id: UUID, feedback_id: UUID) -> None:
+    def __init__(
+        self, database: Database, restaurant_id: UUID, feedback_id: UUID | None = None
+    ) -> None:
         self._database = database
         self._restaurant_id = restaurant_id
         self._feedback_id = feedback_id

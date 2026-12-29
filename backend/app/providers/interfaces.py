@@ -41,6 +41,10 @@ class JobQueue(Protocol):
         """Ask a worker to process this feedback."""
         ...
 
+    async def add_report(self, restaurant_id: UUID) -> None:
+        """Ask a worker to make the report of last week, if it is not finished yet."""
+        ...
+
 
 @dataclass(frozen=True)
 class LlmAnswer[Shape: BaseModel]:

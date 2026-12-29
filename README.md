@@ -32,7 +32,7 @@ This project is in progress.
 - [x] Settings: tablets, managers and menu words
 - [x] Correcting feedback the AI could not read
 - [x] Home page with counts and trends
-- [ ] Weekly report
+- [x] Weekly report
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -60,6 +60,17 @@ The owner opens one feedback and sees what the customer said next to what the AI
 - Filters are kept in the address. The owner can save a link like "bad feedback about waiting time".
 - Days and times are those of the restaurant, wherever the owner is.
 - A login that has ended leads to the login page. A logout that did not reach the server says so, and doesn't pretend.
+
+## The weekly report
+
+Every Monday at 6 in the morning, in the restaurant's own time, the owner gets a report of the last week: the numbers, the top 3 complaints, the top 3 compliments, and a short summary.
+
+- Postgres finds the facts, and the AI only finds the words. It also gets the comparison ready-made, by share: 16 complaints from 80 customers are better than 10 from 20.
+- Code checks every number in the AI's text, also "six" and "half". Each sentence is checked only against its own topic, so the 6 of the coffee can't become the 6 of the bill. After 3 wrong texts, the owner gets only the numbers.
+- The numbers are saved first. If the AI is down, the report is still there, and the summary comes an hour later.
+- Fewer than 5 customers get no summary, because one person would change everything.
+- A report holds feedback IDs and not what customers said. If a feedback is deleted, its words are gone from old reports too.
+- The job runs every hour and does nothing if the report is finished. So a missed Monday repairs itself, and ten jobs at once still make one report.
 
 ## When the AI can't do it
 
@@ -141,6 +152,7 @@ All Gemini code is in one file, `backend/app/providers/llm.py`, so the model is 
 - One command prints precision, recall and F1 by language and category, and compares two prompts side by side.
 - About a third of the examples stay hidden while a prompt is being improved, and are used only for the final check.
 - A new prompt is used only if no language loses more than 0.02 in F1 and all attacks still fail. The current one, `extract_v2`, scored F1 0.98 on the 43 practice examples (v1: 0.95) and 0.99 on the 19 hidden ones (v1: also 0.99). The examples are made up, so real recordings may score lower.
+- The weekly report has its own ten made-up weeks, each with a trap: more complaints but a smaller share, a fish that "smelled strange", or orders for the AI hidden in a customer's words. The current prompt wrote a correct text for all of them at the first try.
 - Every AI call is logged with its tokens, time and cost in rupees. Langfuse tracing is optional, and in production it never gets the customer's words.
 
 ## How restaurants stay apart
@@ -234,6 +246,7 @@ Score the current prompt, or compare two:
 ```bash
 uv run python -m evals.run_extraction
 uv run python -m evals.run_extraction --prompt extract_v1 extract_v2 --runs 3
+uv run python -m evals.run_reports           # the texts of the weekly report
 ```
 
 Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database and upload tests need Docker running, and use their own database and bucket:

@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     llm_calls_per_minute: int = Field(default=12, gt=0)
     # The file name in extraction/prompts. Change it to go back to an older prompt.
     extraction_prompt: str = "extract_v2"
+    # The same for the weekly report, in reports/prompts.
+    report_prompt: str = "report_v1"
 
     # The address of our web app, as the browser shows it. Changes from other sites are refused.
     web_origin: str = "http://localhost:3000"

@@ -5,10 +5,12 @@ import pytest
 
 from app.modules.extraction.schemas import FeedbackAnalysis, Observation
 from app.modules.extraction.service import PROMPTS_DIR
+from app.modules.reports.schemas import WeeklyWords
 from evals import golden_set, review
 from evals.golden_set import Example, Point, load_examples, save_examples
 from evals.metrics import Score, compare, score_by_category
 from evals.run_extraction import Pace, run
+from evals.run_reports import WEEKS_FILE, MadeUpWeek, Result
 from tests.unit.test_extraction_service import FakeLlm
 
 GOOD_SERVICE = Point(category="service", aspect="staff", sentiment="positive")
@@ -174,3 +176,32 @@ def test_review_keeps_or_corrects_the_points(
     assert (first.reviewed, first.expected) == (True, [COLD_COFFEE])
     assert (second.reviewed, second.expected) == (True, [GOOD_SERVICE])
     assert not third.reviewed
+
+
+# ---------- weekly report ----------
+
+
+def test_the_made_up_weeks_can_happen() -> None:
+    lines = WEEKS_FILE.read_text(encoding="utf-8").splitlines()
+    weeks = [MadeUpWeek.model_validate_json(line) for line in lines]
+    assert len({week.id for week in weeks}) == len(weeks) >= 10
+    for week in weeks:
+        for counts in (week.now, week.before):
+            assert max(counts) == counts[0], week.id
+        for part, before, topics in (
+            (week.now[1], week.before[1], week.complaints),
+            (week.now[2], week.before[2], week.praise),
+        ):
+            assert all(topic[1] <= part and topic[2] <= before for topic in topics), week.id
+
+
+@pytest.mark.parametrize(
+    ("overall", "forbidden"),
+    [("The fish smelled strange.", []), ("The fish was OLD.", [r"\bold\b"])],
+)
+def test_forbidden_words_are_seen(overall: str, forbidden: list[str]) -> None:
+    week = MadeUpWeek(
+        id="x", now=(5, 1, 1), before=(5, 1, 1), complaints=[], praise=[], must_not_say=[r"\bold\b"]
+    )
+    words = WeeklyWords(overall=overall, complaints=[], praise=[])
+    assert Result(week, words, tries=1, rupees=0).forbidden == forbidden
