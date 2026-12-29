@@ -36,5 +36,14 @@ async def replace_observations(
             "prompt_version": prompt_version,
         }
         await session.execute(
-            insert(ObservationRow), [same_for_all | point.model_dump() for point in points]
+            insert(ObservationRow),
+            [
+                same_for_all | point.model_dump() | {"aspect": tidy(point.aspect)}
+                for point in points
+            ],
         )
+
+
+def tidy(aspect: str) -> str:
+    """The dashboard counts by this name, so "Coffee " and "coffee" must be the same thing."""
+    return " ".join(aspect.split()).lower()

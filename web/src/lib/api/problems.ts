@@ -21,6 +21,10 @@ const PROBLEMS: Record<string, string> = {
 };
 
 export function problemText(error: unknown): string {
-  const code = error instanceof ApiError ? error.code : "unknown";
+  return textFor(error instanceof ApiError ? error.code : "unknown");
+}
+
+/** For a problem that we find ourselves, before we ask our API. */
+export function textFor(code: string): string {
   return PROBLEMS[code] ?? "That did not work. Try again in a moment.";
 }

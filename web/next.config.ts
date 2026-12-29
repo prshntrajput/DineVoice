@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return ["/", "/dashboard"].map((source) => ({
+      source,
+      destination: "/dashboard/feedback",
+      permanent: false,
+    }));
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },

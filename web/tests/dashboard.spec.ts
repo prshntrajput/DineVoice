@@ -89,7 +89,8 @@ test("filters go to our API and stay in the address", async ({ page }) => {
   // Someone changed the address. "toString" is special: every object in JavaScript has it.
   await page.goto("/dashboard/feedback?status=toString&sentiment=nonsense");
   await expect(page.getByText("Good service, but cold coffee.")).toBeVisible();
-  expect(api.asked.filter((call) => call.startsWith("GET /feedback")).at(-1)).toBe("GET /feedback");
+  expect(api.asked).toContain("GET /feedback");
+  expect(api.asked.join()).not.toMatch(/toString|nonsense/);
 });
 
 test("two quick choices are both kept", async ({ page }) => {

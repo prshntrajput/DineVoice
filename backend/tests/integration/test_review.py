@@ -109,6 +109,15 @@ async def test_a_manager_corrects_and_the_job_finishes_without_the_ai(
     assert (stt.menus, llm.calls) == ([], 0)
 
 
+async def test_the_same_topic_always_gets_the_same_name(
+    manager: httpx.AsyncClient, owner: AsyncEngine
+) -> None:
+    feedback_id = await add_feedback(owner, "My Cafe")
+    await review(manager, feedback_id, COFFEE | {"aspect": "  Cold  COFFEE "})
+    _, points = await read(owner)
+    assert [point.aspect for point in points] == ["cold coffee"]
+
+
 async def test_no_real_feedback_in_it_is_done_at_once(
     manager: httpx.AsyncClient, owner: AsyncEngine, redis: Redis
 ) -> None:

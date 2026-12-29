@@ -17,6 +17,14 @@ export type Filters = {
   to_day: string;
 };
 
+export const NO_FILTERS: Filters = {
+  status: "",
+  category: "",
+  sentiment: "",
+  from_day: "",
+  to_day: "",
+};
+
 export function getFeedbackPage(filters: Filters, cursor: string | null): Promise<FeedbackPage> {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries({ ...filters, cursor })) {

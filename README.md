@@ -30,7 +30,8 @@ This project is in progress.
 - [x] Recording screen for the tablet, in Hindi and English
 - [x] Dashboard: feedback list, and one feedback with its proof
 - [x] Settings: tablets, managers and menu words
-- [ ] Dashboard: corrections and trends
+- [x] Correcting feedback the AI could not read
+- [ ] Dashboard: trends and weekly report
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -50,6 +51,15 @@ The owner opens one feedback and sees what the customer said next to what the AI
 - Filters are kept in the address. The owner can save a link like "bad feedback about waiting time".
 - Days and times are those of the restaurant, wherever the owner is.
 - A login that has ended leads to the login page. A logout that did not reach the server says so, and doesn't pretend.
+
+## When the AI can't do it
+
+After 3 wrong answers the AI gives up, and a person takes over. The menu shows how many feedbacks wait for help.
+
+- The manager taps the first and the last word of a quote. Nobody can type one, so a proof is always something the customer really said. The API checks it again.
+- The summary is made from the manager's own sentences.
+- If two managers work on the same feedback, the first one wins and the second one is told.
+- Topics are saved in one spelling, so "Coffee" from a person and "coffee" from the AI are counted together.
 
 ## How a recording arrives safely
 
@@ -195,18 +205,6 @@ uv run python -m app.modules.devices.cli "Test Cafe" --menu "paneer tikka, cold 
 
 curl http://127.0.0.1:8000/api/v1/feedback -b "dinevoice_device=PUT_THE_TOKEN_HERE" \
   -F audio=@clip.m4a -F client_submission_id=$(uuidgen) -F consent_version=v1
-```
-
-Correct a feedback that is marked `needs_review`:
-
-```bash
-curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
-  -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
-
-curl -X PUT http://localhost:8000/api/v1/feedback/PUT_THE_ID_HERE/review \
-  -b cookies.txt -H "content-type: application/json" \
-  -d '{"summary": "Cold coffee", "observations": [{"category": "drink_quality", "aspect": "coffee",
-       "sentiment": "negative", "observation": "The coffee was cold.", "evidence": "coffee ठंडी थी"}]}'
 ```
 
 Turn a recording into text:

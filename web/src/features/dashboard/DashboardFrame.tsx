@@ -11,12 +11,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { logOut } from "@/features/auth/api";
 import { useMe } from "@/features/auth/useMe";
+import { useWaitingCount } from "@/features/review/api";
 import { ApiError } from "@/lib/api/client";
 import { problemText } from "@/lib/api/problems";
 import { Button, ProblemNote } from "@/lib/ui";
 
 const PAGES = [
   { href: "/dashboard/feedback", name: "Feedback" },
+  { href: "/dashboard/review", name: "Review" },
   { href: "/dashboard/settings", name: "Settings" },
 ];
 
@@ -47,6 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const me = useMe();
+  const waiting = useWaitingCount().data ?? "0";
   const [problem, setProblem] = useState("");
 
   async function leave() {
@@ -86,6 +89,7 @@ function Frame({ children }: { children: ReactNode }) {
                 className="border-b-4 border-transparent py-1 aria-[current=page]:border-haldi aria-[current=page]:font-bold"
               >
                 {name}
+                {name === "Review" && waiting !== "0" && ` (${waiting})`}
               </Link>
             ))}
           </nav>

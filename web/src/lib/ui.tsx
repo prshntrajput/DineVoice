@@ -45,6 +45,7 @@ type SelectProps<Value extends string> = {
   label: string;
   value: Value;
   options: Record<Value, string>;
+  required?: boolean;
   onChange: (value: Value) => void;
 };
 
@@ -57,6 +58,7 @@ export function Select<Value extends string>(props: SelectProps<Value>) {
       </label>
       <select
         id={id}
+        required={props.required}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value as Value)}
         className={BOX}

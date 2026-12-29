@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ReviewFeedback } from "@/features/review/ReviewFeedback";
 import { problemText } from "@/lib/api/problems";
 import { ProblemNote } from "@/lib/ui";
 import { getFeedback, type FeedbackDetail as Detail, type Point } from "./api";
@@ -35,7 +36,6 @@ export function FeedbackDetail({ id }: { id: string }) {
 
 function Loaded({ feedback }: { feedback: Detail }) {
   const { day, time } = useTimes();
-  const [chosen, setChosen] = useState<string | null>(null);
   return (
     <>
       <h1 className="mt-4 text-4xl font-bold">{day(feedback.created_at)}</h1>
@@ -45,29 +45,40 @@ function Loaded({ feedback }: { feedback: Detail }) {
       {feedback.status !== "done" && (
         <p className="mt-4 text-xl font-bold">{STATUSES[feedback.status]}</p>
       )}
-      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[3fr_2fr]">
-        <section>
-          <h2 className="text-2xl font-bold">What the customer said</h2>
-          <Transcript feedback={feedback} chosen={chosen} onChoose={setChosen} />
-          {feedback.has_audio && <AudioPlayer id={feedback.id} seconds={feedback.audio_seconds} />}
-        </section>
-        <section>
-          <h2 className="text-2xl font-bold">What we understood</h2>
-          {feedback.points.length === 0 && <p className="mt-3">No points about the restaurant.</p>}
-          <ul className="mt-3 space-y-3">
-            {feedback.points.map((point) => (
-              <li key={point.id}>
-                <PointButton
-                  point={point}
-                  chosen={chosen === point.id}
-                  onChoose={() => setChosen(chosen === point.id ? null : point.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      {feedback.status === "needs_review" ? (
+        <ReviewFeedback feedback={feedback} />
+      ) : (
+        <WordsAndPoints feedback={feedback} />
+      )}
     </>
+  );
+}
+
+function WordsAndPoints({ feedback }: { feedback: Detail }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <div className="mt-8 grid items-start gap-10 lg:grid-cols-[3fr_2fr]">
+      <section>
+        <h2 className="text-2xl font-bold">What the customer said</h2>
+        <Transcript feedback={feedback} chosen={chosen} onChoose={setChosen} />
+        {feedback.has_audio && <AudioPlayer id={feedback.id} seconds={feedback.audio_seconds} />}
+      </section>
+      <section>
+        <h2 className="text-2xl font-bold">What we understood</h2>
+        {feedback.points.length === 0 && <p className="mt-3">No points about the restaurant.</p>}
+        <ul className="mt-3 space-y-3">
+          {feedback.points.map((point) => (
+            <li key={point.id}>
+              <PointButton
+                point={point}
+                chosen={chosen === point.id}
+                onChoose={() => setChosen(chosen === point.id ? null : point.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
 

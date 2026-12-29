@@ -44,6 +44,11 @@ export const COFFEE: Detail = {
   ],
 };
 
+/** The AI gave up on this one, so it has only the customer's words. */
+export function unread(id: string): Detail {
+  return { ...COFFEE, id, status: "needs_review", summary: null, points: [] };
+}
+
 /** The owner's side of our API, made up. It remembers what the page sent. */
 export class FakeDashboard {
   loggedIn = true;
@@ -104,12 +109,31 @@ export class FakeDashboard {
       this.menuWords = (this.sent as Schemas["MenuWords"]).words;
       return route.fulfill({ status: 204 });
     }
+    if (path.endsWith("/review")) return this.review(route, path.split("/")[2]);
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
     if (path.endsWith("/audio")) {
       return route.fulfill({ json: { url: "/made-up-recording" } });
     }
     const found = this.feedback.find(({ id }) => path === `/feedback/${id}`);
     return found ? route.fulfill({ json: found }) : refuse(route, 404, "feedback_not_found");
+  }
+
+  private review(route: Route, id: string): Promise<void> {
+    const { summary, observations } = this.sent as Schemas["FeedbackAnalysis"];
+    const one = this.feedback.find((feedback) => feedback.id === id);
+    if (one?.status !== "needs_review") return refuse(route, 409, "already_reviewed");
+    if (!observations.every(({ evidence }) => one.transcript.includes(evidence))) {
+      return refuse(route, 422, "evidence_not_in_transcript");
+    }
+    one.status = "done";
+    one.summary = summary;
+    one.points = observations.map((point, n) => ({
+      ...point,
+      id: `new${n}`,
+      source: "human",
+      place: null,
+    }));
+    return route.fulfill({ json: { feedback_id: id, status: "queued" } });
   }
 
   private aboutTablets(route: Route): Promise<void> {
