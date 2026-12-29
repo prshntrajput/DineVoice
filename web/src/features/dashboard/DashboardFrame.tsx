@@ -1,0 +1,108 @@
+"use client";
+
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { getMe, logOut } from "@/features/auth/api";
+import { ApiError } from "@/lib/api/client";
+import { problemText } from "@/lib/api/problems";
+import { Button, ProblemNote } from "@/lib/ui";
+
+const PAGES = [{ href: "/dashboard/feedback", name: "Feedback" }];
+
+/** Everything inside can load data. When the login has ended, any answer leads to the login. */
+export function DashboardFrame({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        queryCache: new QueryCache({
+          onError: (error) => {
+            if (isStatus(error, 401)) router.replace("/login");
+          },
+        }),
+        defaultOptions: {
+          // Asking again helps when the internet is bad, but not when the API says no.
+          queries: { retry: (tries, error) => tries < 2 && !isRefusal(error) },
+        },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <Frame>{children}</Frame>
+    </QueryClientProvider>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const router = useRouter();
+  const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  const [problem, setProblem] = useState("");
+
+  async function leave() {
+    try {
+      await logOut();
+    } catch (error) {
+      // Without an answer the login still works, so we must not act as if it had ended.
+      if (!isStatus(error, 401)) return setProblem(`You are still logged in. ${problemText(error)}`);
+    }
+    router.replace("/login"); // this page goes away, and all loaded feedback with it
+  }
+
+  if (!me.data) {
+    const waiting = me.isPending || isStatus(me.error, 401);
+    return (
+      <main className="grid min-h-dvh place-items-center bg-white p-6 text-ink" aria-busy={waiting}>
+        {!waiting && (
+          <div className="space-y-4 text-center">
+            <p className="text-xl">{problemText(me.error)}</p>
+            <Button onClick={() => void me.refetch()}>Try again</Button>
+          </div>
+        )}
+      </main>
+    );
+  }
+  return (
+    <div className="min-h-dvh bg-white text-lg text-ink">
+      <header className="bg-leaf text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
+          <p className="text-xl font-bold">{me.data.restaurant}</p>
+          <nav className="flex gap-6">
+            {PAGES.map(({ href, name }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={path.startsWith(href) ? "page" : undefined}
+                className="border-b-4 border-transparent py-1 aria-[current=page]:border-haldi aria-[current=page]:font-bold"
+              >
+                {name}
+              </Link>
+            ))}
+          </nav>
+          <button onClick={leave} className="ml-auto underline underline-offset-4">
+            Log out
+          </button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 py-8">
+        <ProblemNote text={problem} />
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function isStatus(error: unknown, status: number): boolean {
+  return error instanceof ApiError && error.status === status;
+}
+
+function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
+}

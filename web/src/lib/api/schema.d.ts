@@ -215,13 +215,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Feedback */
+        get: operations["list_feedback_api_v1_feedback_get"];
         put?: never;
         /**
          * Upload Feedback
          * @description 202 means: your recording is safe with us, and we work on it later.
          */
         post: operations["upload_feedback_api_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feedback */
+        get: operations["get_feedback_api_v1_feedback__feedback_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audio Link */
+        get: operations["get_audio_link_api_v1_feedback__feedback_id__audio_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -248,10 +283,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Restaurant */
+        get: operations["get_restaurant_api_v1_restaurant_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restaurant/menu-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Menu Words */
+        put: operations["change_menu_words_api_v1_restaurant_menu_words_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AudioLink */
+        AudioLink: {
+            /** Url */
+            url: string;
+        };
         /** ErrorAnswer */
         ErrorAnswer: {
             error: components["schemas"]["ErrorDetail"];
@@ -271,6 +345,67 @@ export interface components {
             summary: string;
             /** Observations */
             observations: components["schemas"]["Observation"][];
+        };
+        /** FeedbackDetail */
+        FeedbackDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "processing" | "done" | "needs_review" | "failed";
+            /** Tablet */
+            tablet: string;
+            /** Summary */
+            summary: string | null;
+            /** Audio Seconds */
+            audio_seconds: number | null;
+            /** Has Audio */
+            has_audio: boolean;
+            /** Transcript */
+            transcript: string;
+            /** Points */
+            points: components["schemas"]["PointInDetail"][];
+        };
+        /** FeedbackInList */
+        FeedbackInList: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "processing" | "done" | "needs_review" | "failed";
+            /** Tablet */
+            tablet: string;
+            /** Summary */
+            summary: string | null;
+            /** Points */
+            points: components["schemas"]["PointInList"][];
+        };
+        /** FeedbackPage */
+        FeedbackPage: {
+            /** Items */
+            items: components["schemas"]["FeedbackInList"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** HealthStatus */
         HealthStatus: {
@@ -311,6 +446,11 @@ export interface components {
             role: "owner" | "manager";
             /** Restaurant */
             restaurant: string;
+        };
+        /** MenuWords */
+        MenuWords: {
+            /** Words */
+            words: string[];
         };
         /** NewManager */
         NewManager: {
@@ -381,6 +521,64 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /** PointInDetail */
+        PointInDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other";
+            /** Aspect */
+            aspect: string;
+            /**
+             * Sentiment
+             * @enum {string}
+             */
+            sentiment: "positive" | "negative" | "neutral";
+            /** Observation */
+            observation: string;
+            /** Evidence */
+            evidence: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "ai" | "human";
+            /** Place */
+            place: [
+                number,
+                number
+            ] | null;
+        };
+        /** PointInList */
+        PointInList: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other";
+            /** Aspect */
+            aspect: string;
+            /**
+             * Sentiment
+             * @enum {string}
+             */
+            sentiment: "positive" | "negative" | "neutral";
+        };
+        /** RestaurantSettings */
+        RestaurantSettings: {
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
+            /** Menu Words */
+            menu_words: string[];
         };
         /** ReviewAnswer */
         ReviewAnswer: {
@@ -1039,6 +1237,51 @@ export interface operations {
             };
         };
     };
+    list_feedback_api_v1_feedback_get: {
+        parameters: {
+            query?: {
+                status?: ("queued" | "processing" | "done" | "needs_review" | "failed") | null;
+                category?: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other") | null;
+                sentiment?: ("positive" | "negative" | "neutral") | null;
+                from_day?: string | null;
+                to_day?: string | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     upload_feedback_api_v1_feedback_post: {
         parameters: {
             query?: never;
@@ -1118,6 +1361,104 @@ export interface operations {
             };
         };
     };
+    get_feedback_api_v1_feedback__feedback_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_audio_link_api_v1_feedback__feedback_id__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioLink"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
     approve_review_api_v1_feedback__feedback_id__review_put: {
         parameters: {
             query?: never;
@@ -1162,6 +1503,84 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_restaurant_api_v1_restaurant_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestaurantSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    change_menu_words_api_v1_restaurant_menu_words_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuWords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

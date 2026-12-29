@@ -28,7 +28,8 @@ This project is in progress.
 - [x] Login for owners and managers
 - [x] Pairing tablets with a one-time code
 - [x] Recording screen for the tablet, in Hindi and English
-- [ ] Owner dashboard
+- [x] Dashboard: feedback list, and one feedback with its proof
+- [ ] Dashboard: settings, corrections, and trends
 - [ ] Assistant that answers the owner's questions from real feedback
 
 ## The recording screen
@@ -39,6 +40,15 @@ The customer sees one big button, a thali. They read a short privacy notice, spe
 - If a customer walks away without sending, the recording is deleted after a minute. The next customer can never hear it.
 - If the tablet is moved to another restaurant, waiting recordings are deleted and not sent there.
 - Chrome records WebM and iPhones record MP4. Both work.
+
+## The dashboard
+
+The owner opens one feedback and sees what the customer said next to what the AI understood. Every point is marked in the customer's own words, like with a yellow pen, and one click plays the recording. So nobody has to trust the AI blindly.
+
+- The API says where each quote starts and ends. The browser never searches for it, so a changed upper-case letter or an emoji can't mark the wrong words.
+- Filters are kept in the address. The owner can save a link like "bad feedback about waiting time".
+- Days and times are those of the restaurant, wherever the owner is.
+- A login that has ended leads to the login page. A logout that did not reach the server says so, and doesn't pretend.
 
 ## How a recording arrives safely
 
@@ -165,11 +175,15 @@ npm install
 npm run dev                       # http://localhost:3000
 ```
 
-Connect your browser as a tablet. Until the dashboard is ready, the owner's part goes through the API:
+Make the first owner, then log in at http://localhost:3000:
 
 ```bash
 uv run python -m app.modules.auth.cli "Test Cafe" owner@example.com    # prints a password
+```
 
+Connect your browser as a tablet. Until the settings page is ready, the code comes from the API:
+
+```bash
 curl http://localhost:8000/api/v1/auth/login -c cookies.txt -H "content-type: application/json" \
   -d '{"email": "owner@example.com", "password": "PUT_THE_PASSWORD_HERE"}'
 curl http://localhost:8000/api/v1/devices -b cookies.txt -H "content-type: application/json" \

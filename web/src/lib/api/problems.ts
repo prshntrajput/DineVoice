@@ -1,0 +1,24 @@
+import { ApiError } from "./client";
+
+/** What a person can do about it. The codes come from our API. */
+const PROBLEMS: Record<string, string> = {
+  offline: "No connection. Check your internet, then try again.",
+  wrong_login: "Email or password is wrong.",
+  wrong_password: "The old password is wrong.",
+  rate_limited: "Too many tries. Wait a minute, then try again.",
+  limits_unavailable: "Logging in does not work right now. Try again in a few minutes.",
+  only_owner: "Only the owner can do this.",
+  email_taken: "This email already has an account.",
+  already_reviewed: "Someone else has already finished this one.",
+  feedback_not_found: "This feedback does not exist.",
+  audio_deleted: "The recording was deleted. We keep it for 30 days.",
+  evidence_not_in_transcript: "The customer's words must be copied exactly from the text.",
+  not_in_english: "Write the topic and the sentence in English letters.",
+  empty_text: "Fill in every field.",
+  bad_input: "Something is missing or too long. Check the fields.",
+};
+
+export function problemText(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : "unknown";
+  return PROBLEMS[code] ?? "That did not work. Try again in a moment.";
+}

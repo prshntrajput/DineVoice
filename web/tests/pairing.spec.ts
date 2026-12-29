@@ -4,7 +4,7 @@ import { FakeApi } from "./fake-api";
 test("a new tablet asks for its code and then shows the first screen", async ({ page }) => {
   const api = await FakeApi.start(page);
   api.mode = "not_paired";
-  await page.goto("/");
+  await page.goto("/record");
   await page.getByRole("link", { name: "Type the code" }).click();
 
   api.mode = "ok";

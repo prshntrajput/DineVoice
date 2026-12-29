@@ -1,0 +1,103 @@
+/** The few building blocks that all pages of the dashboard share. */
+
+import { useId, type ReactNode } from "react";
+
+type FieldProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: "text" | "email" | "password" | "date";
+  autoComplete?: string;
+  autoFocus?: boolean;
+  required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  hint?: string;
+};
+
+const BOX = "h-12 w-full rounded-md border-2 border-steel-dark bg-white px-3 py-2 focus:border-ink";
+
+export function Field({ label, onChange, hint, required = true, ...input }: FieldProps) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {label}
+      </label>
+      <input
+        {...input}
+        id={id}
+        required={required}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={BOX}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type SelectProps<Value extends string> = {
+  label: string;
+  value: Value;
+  options: Record<Value, string>;
+  onChange: (value: Value) => void;
+};
+
+export function Select<Value extends string>(props: SelectProps<Value>) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {props.label}
+      </label>
+      <select
+        id={id}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value as Value)}
+        className={BOX}
+      >
+        {Object.entries<string>(props.options).map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+type ButtonProps = {
+  children: ReactNode;
+  onClick?: () => void;
+  busy?: boolean;
+  look?: "main" | "quiet";
+};
+
+/** Without onClick, it sends the form around it. */
+export function Button({ children, onClick, busy = false, look = "main" }: ButtonProps) {
+  const colors = look === "main" ? "bg-leaf text-white" : "border-2 border-ink";
+  return (
+    <button
+      type={onClick ? "button" : "submit"}
+      onClick={onClick}
+      disabled={busy}
+      className={`rounded-full px-6 py-2 font-bold disabled:opacity-60 ${colors}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Always there, so a screen reader notices when the text appears. */
+export function ProblemNote({ text }: { text: string }) {
+  return (
+    <p role="alert" className="font-semibold text-beet empty:hidden">
+      {text}
+    </p>
+  );
+}
