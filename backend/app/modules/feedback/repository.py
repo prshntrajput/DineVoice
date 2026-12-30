@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Row, func, select, tuple_, update
+from sqlalchemy import Row, func, or_, select, tuple_, update
+from sqlalchemy import delete as delete_rows
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -95,6 +96,64 @@ async def approve(
         .returning(Feedback.id)
     )
     return changed is not None
+
+
+async def try_again(session: AsyncSession, restaurant_id: UUID, feedback_id: UUID) -> bool:
+    """Gives a failed feedback all its attempts back. False = there is nothing to try again."""
+    changed = await session.scalar(
+        update(Feedback)
+        .where(
+            Feedback.id == feedback_id,
+            Feedback.restaurant_id == restaurant_id,
+            Feedback.status == "failed",
+            # After 30 days the recording is gone. Then only a saved text can be read again.
+            or_(
+                Feedback.audio_key.is_not(None),
+                select(TranscriptRow).where(TranscriptRow.feedback_id == Feedback.id).exists(),
+            ),
+        )
+        .values(
+            status="queued",
+            attempts=0,
+            error_code=None,
+            next_attempt_at=func.now() + timedelta(minutes=1),
+        )
+        .returning(Feedback.id)
+    )
+    return changed is not None
+
+
+async def delete(session: AsyncSession, restaurant_id: UUID, feedback_id: UUID) -> None:
+    await session.execute(
+        delete_rows(Feedback).where(
+            Feedback.id == feedback_id, Feedback.restaurant_id == restaurant_id
+        )
+    )
+
+
+async def old_audio(
+    session: AsyncSession, restaurant_id: UUID, older_than: datetime, limit: int
+) -> list[tuple[UUID, str]]:
+    found = await session.execute(
+        select(Feedback.id, Feedback.audio_key)
+        .where(
+            Feedback.restaurant_id == restaurant_id,
+            Feedback.created_at < older_than,
+            Feedback.audio_key.is_not(None),
+        )
+        .limit(limit)
+    )
+    return [(feedback_id, audio_key) for feedback_id, audio_key in found if audio_key]
+
+
+async def forget_audio(
+    session: AsyncSession, restaurant_id: UUID, feedback_ids: list[UUID]
+) -> None:
+    await session.execute(
+        update(Feedback)
+        .where(Feedback.restaurant_id == restaurant_id, Feedback.id.in_(feedback_ids))
+        .values(audio_key=None)
+    )
 
 
 async def list_page(

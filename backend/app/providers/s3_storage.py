@@ -59,6 +59,12 @@ class S3Storage:
         except BotoCoreError as error:
             raise TemporaryProviderError("storage_unavailable") from error
 
+    async def delete(self, key: str) -> None:
+        try:
+            await asyncio.to_thread(self._client.delete_object, Bucket=self._bucket, Key=key)
+        except (BotoCoreError, ClientError) as error:
+            raise TemporaryProviderError("storage_unavailable") from error
+
     async def link(self, key: str, works_for: timedelta) -> str:
         """This only signs the address. Nothing is sent, so it can't wait or fail."""
         url: str = self._client.generate_presigned_url(

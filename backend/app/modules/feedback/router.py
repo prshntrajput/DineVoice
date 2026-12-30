@@ -5,9 +5,12 @@ from fastapi import APIRouter, Query, Request
 
 from app.core.api import ErrorAnswer
 from app.dependencies import (
+    CurrentOwner,
     CurrentUser,
     FeedbackReaderDep,
+    FeedbackRemoverDep,
     FeedbackServiceDep,
+    LimiterDep,
     ReviewServiceDep,
     SettingsDep,
     UploadingDevice,
@@ -92,3 +95,28 @@ async def approve_review(
     """A manager sends the right points for a feedback that the AI could not read."""
     status = await service.approve(user, feedback_id, corrected)
     return ReviewAnswer(feedback_id=feedback_id, status=status)
+
+
+@router.post(
+    "/{feedback_id}/retry",
+    responses={status: {"model": ErrorAnswer} for status in (401, 404, 409, 422, 429)},
+)
+async def retry(
+    feedback_id: UUID, user: CurrentUser, service: ReviewServiceDep, limiter: LimiterDep
+) -> ReviewAnswer:
+    """Try a failed feedback again, from the step where it stopped."""
+    await limiter.count_if_possible(("10/minute", "retry", user.id))  # each try can cost money
+    await service.try_again(user, feedback_id)
+    return ReviewAnswer(feedback_id=feedback_id, status="queued")
+
+
+@router.delete(
+    "/{feedback_id}",
+    status_code=204,
+    responses={status: {"model": ErrorAnswer} for status in (401, 403, 404, 422, 503)},
+)
+async def delete_feedback(
+    feedback_id: UUID, user: CurrentOwner, remover: FeedbackRemoverDep
+) -> None:
+    """A customer can ask for this. It deletes the recording and everything made from it."""
+    await remover.delete(user.restaurant_id, feedback_id)

@@ -19,9 +19,11 @@ from app.core.queue import (
     create_broker,
 )
 from app.core.rate_limit import RateLimiter
+from app.modules.feedback.removal import FeedbackRemover, delete_old_audio_everywhere
 from app.modules.pipeline.sweeper import Sweeper
 from app.modules.reports.service import ask_for_reports
 from app.modules.search.index import ask_for_missing_vectors
+from app.providers.s3_storage import S3Storage, create_s3_client
 from app.services import create_pipeline, create_report_maker, create_search_index
 
 broker = create_broker(get_settings())
@@ -40,6 +42,8 @@ async def start(state: TaskiqState) -> None:
     state.pipeline = create_pipeline(settings, state.database, state.limiter)
     state.reports = create_report_maker(settings, state.database, state.limiter)
     state.search_index = create_search_index(settings, state.database, state.limiter)
+    storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
+    state.remover = FeedbackRemover(state.database, storage)
     state.sweeper = Sweeper(state.sweeper_engine, state.jobs)
 
 
@@ -73,6 +77,12 @@ async def weekly_reports(state: Annotated[TaskiqState, TaskiqDepends()]) -> None
     """Every hour, because Monday morning comes at a different time in each country. If the AI or
     this job was down on Monday, the next hour does it."""
     await ask_for_reports(state.database, state.jobs)
+
+
+@broker.task("old_audio", schedule=[{"cron": "20 * * * *"}])
+async def old_audio(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
+    """Every hour, so nothing is late when this computer was off at night."""
+    await delete_old_audio_everywhere(state.database, state.remover)
 
 
 @broker.task(MAKE_VECTORS)

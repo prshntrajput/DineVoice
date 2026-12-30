@@ -56,6 +56,10 @@ class FileStorage(Protocol):
 
     async def load(self, key: str) -> bytes: ...
 
+    async def delete(self, key: str) -> None:
+        """Deleting a file that is not there is fine."""
+        ...
+
     async def link(self, key: str, works_for: timedelta) -> str:
         """A web address of the file. Everybody who has it can open it, until the time is over."""
         ...

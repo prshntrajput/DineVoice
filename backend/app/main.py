@@ -22,6 +22,7 @@ from app.modules.auth.service import AuthService
 from app.modules.devices.router import router as devices_router
 from app.modules.devices.service import DeviceService
 from app.modules.feedback.reading import FeedbackReader
+from app.modules.feedback.removal import FeedbackRemover
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.budget = DailyBudget(database, settings.max_rupees_per_day)
     app.state.reader = FeedbackReader(database, storage)
     app.state.feedback = FeedbackService(database, storage, jobs)
+    app.state.remover = FeedbackRemover(database, storage)
     app.state.reviews = ReviewService(database, jobs)
     app.state.assistant = create_assistant(settings, database, limiter)
     yield

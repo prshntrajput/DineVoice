@@ -204,5 +204,6 @@ def test_the_scheduler_starts_the_timed_jobs() -> None:
     assert {job.task_name: job.cron for job in schedules} == {
         "sweep": "* * * * *",
         "weekly_reports": "0 * * * *",
+        "old_audio": "20 * * * *",
         "missing_vectors": "*/10 * * * *",
     }

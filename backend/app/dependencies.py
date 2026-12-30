@@ -15,6 +15,7 @@ from app.modules.auth.managers import ManagerService
 from app.modules.auth.service import AuthService, KnownUser
 from app.modules.devices.service import DeviceService, KnownDevice
 from app.modules.feedback.reading import FeedbackReader
+from app.modules.feedback.removal import FeedbackRemover
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.service import FeedbackService
 from app.modules.usage.budget import DailyBudget
@@ -107,6 +108,13 @@ def get_manager_service(request: Request) -> ManagerService:
 
 def get_feedback_reader(request: Request) -> FeedbackReader:
     return cast(FeedbackReader, request.app.state.reader)
+
+
+def get_feedback_remover(request: Request) -> FeedbackRemover:
+    return cast(FeedbackRemover, request.app.state.remover)
+
+
+FeedbackRemoverDep = Annotated[FeedbackRemover, Depends(get_feedback_remover)]
 
 
 def get_assistant(request: Request) -> Assistant:

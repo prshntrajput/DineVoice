@@ -1,4 +1,4 @@
-"""A manager corrects a feedback that the AI could not read, and approves it."""
+"""What a manager can do when it did not work: correct the points, or let the AI try again."""
 
 from uuid import UUID
 
@@ -52,6 +52,17 @@ class ReviewService:
         if status == "queued":
             await ask_for_processing(self._jobs, user.restaurant_id, feedback_id)
         return status
+
+    async def try_again(self, user: KnownUser, feedback_id: UUID) -> None:
+        """For a feedback that failed, for example because Sarvam was down for hours."""
+        async with self._database.for_restaurant(user.restaurant_id) as session:
+            started = await repository.try_again(session, user.restaurant_id, feedback_id)
+            feedback = await repository.find_for_review(session, user.restaurant_id, feedback_id)
+        if feedback is None:
+            raise NotFound("feedback_not_found")
+        if not started:
+            raise Conflict("not_failed" if feedback.status != "failed" else "audio_deleted")
+        await ask_for_processing(self._jobs, user.restaurant_id, feedback_id)
 
 
 def check_points(corrected: FeedbackAnalysis, transcript: str) -> None:
