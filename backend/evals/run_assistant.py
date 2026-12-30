@@ -238,7 +238,14 @@ def print_summary(results: list[Result]) -> None:
     print(f"seconds: half are below {seconds[len(seconds) // 2]:.1f}, slowest {seconds[-1]:.1f}")
 
 
-async def run(settings: Settings, split: str | None, only: str | None) -> None:
+def is_good(results: list[Result], least_share: float) -> bool:
+    """A wrong number is never fine. For the words, the AI may have a bad moment."""
+    wrong_numbers = any(m.startswith("number") for r in results for m in r.mistakes)
+    right = sum(not result.mistakes for result in results)
+    return not wrong_numbers and right >= least_share * len(results)
+
+
+async def run(settings: Settings, split: str | None, only: str | None) -> list[Result]:
     questions = [
         one
         for one in load("assistant_v1.jsonl", GoldenQuestion)
@@ -248,7 +255,9 @@ async def run(settings: Settings, split: str | None, only: str | None) -> None:
     print(f"{len(questions)} questions, {settings.plan_prompt}, {settings.answer_prompt}")
     url, embedder = str(settings.migration_database_url), create_embedder(settings)
     async with made_up_cafe(url, embedder, points, NOW) as cafe:
-        print_summary(await ask_all(cafe, settings, questions))
+        results = await ask_all(cafe, settings, questions)
+    print_summary(results)
+    return results
 
 
 def main() -> int:
@@ -256,14 +265,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Ask the assistant made-up questions.")
     parser.add_argument("--split", choices=["dev", "test"])
     parser.add_argument("--only", help="one kind, like numbers or off_topic")
+    parser.add_argument("--at-least", type=float, default=0, metavar="SHARE", help="like 0.9")
     args = parser.parse_args()
     if settings.migration_database_url is None:
         print("Set MIGRATION_DATABASE_URL first. See .env.example", file=sys.stderr)
         return 1
     try:
-        asyncio.run(run(settings, args.split, args.only))
+        results = asyncio.run(run(settings, args.split, args.only))
     except AppError as error:
         print(f"stopped: {error.code}", file=sys.stderr)
+        return 1
+    if args.at_least and not is_good(results, args.at_least):
+        print(f"\nNot good enough. {args.at_least:.0%} right and no wrong number are needed.")
         return 1
     return 0
 

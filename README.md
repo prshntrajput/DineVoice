@@ -13,6 +13,10 @@ The AI finds two separate points, each with the customer's own words as proof:
 | service | service | positive | Service अच्छी थी |
 | drink_quality | coffee | negative | coffee ठंडी थी |
 
+![A customer speaks on the tablet. The owner opens the cold coffee, sees the customer's own words, and asks why people were unhappy.](pictures/demo.gif)
+
+The customers in this film are made up, the AI is real.
+
 ## Status
 
 This project is in progress.
@@ -50,6 +54,8 @@ The customer sees one big button, a thali. They read a short privacy notice, spe
 ## The dashboard
 
 The first page says how it is going: "6 of 20 customers had a complaint. That is 30%. In the 7 days before, it was 50% (5 of 10)."
+
+![The first page of the dashboard: 16 of 22 customers had a complaint, most of them about the coffee](pictures/home.png)
 
 - Postgres counts, never the AI. A test makes random feedback, counts it again by hand, and both must be equal.
 - One customer counts once, even if they complain about the coffee three times.
@@ -228,6 +234,7 @@ What I learned from it:
 - `backend/evals/golden` holds 62 made-up feedbacks in English, Hindi and Hinglish, each with the points the AI should find. They include sarcasm, long rambling feedback and prompt injection attacks.
 - One command prints precision, recall and F1 by language and category, and compares two prompts side by side.
 - About a third of the examples stay hidden while a prompt is being improved, and are used only for the final check.
+- When a prompt, the model or the code around it changes, GitHub asks the real AI all practice questions. Below the pass mark, with one wrong number, or with one attack that works, the check is red.
 - A new prompt is used only if no language loses more than 0.02 in F1 and all attacks still fail. The current one, `extract_v2`, scored F1 0.98 on the 43 practice examples (v1: 0.95) and 0.99 on the 19 hidden ones (v1: also 0.99). The examples are made up, so real recordings may score lower.
 - The weekly report has its own ten made-up weeks, each with a trap: more complaints but a smaller share, a fish that "smelled strange", or orders for the AI hidden in a customer's words. The current prompt wrote a correct text for all of them at the first try.
 - Every AI call is logged with its tokens, time and cost in rupees. Langfuse tracing is optional, and in production it never gets the customer's words.

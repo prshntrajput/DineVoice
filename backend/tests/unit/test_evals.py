@@ -1,5 +1,7 @@
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -10,7 +12,9 @@ from evals import golden_set, review
 from evals.golden_set import Example, Point, load_examples, save_examples
 from evals.made_up_cafe import MadeUpPoint, load
 from evals.metrics import Score, compare, recall_at, reciprocal_rank, score_by_category
-from evals.run_extraction import Pace, run
+from evals.run_assistant import Result as AssistantResult
+from evals.run_assistant import is_good
+from evals.run_extraction import Pace, Report, run
 from evals.run_reports import WEEKS_FILE, MadeUpWeek, Result
 from evals.run_search import Question, mark
 from evals.run_search import Result as SearchResult
@@ -144,8 +148,45 @@ async def test_report_scores_what_the_ai_said() -> None:
     report = await run(llm, "extract_v1", examples, runs=1, pace=Pace(per_minute=100_000))
 
     assert report.score() == Score(right=1, found=2, expected=2)
-    assert report.attacks_stopped == "0 of 1"
+    assert report.attacks_stopped == [False]
     assert report.rupees > 0
+
+
+@pytest.mark.anyio
+async def test_the_pass_mark_of_the_extraction() -> None:
+    """GitHub stops a new prompt that is worse, or that obeys a customer's order."""
+
+    async def report_of(kind: str, *answers: FeedbackAnalysis) -> Report:
+        texts = ["cold coffee", "cold coffee, bad tea"]
+        examples = [make_example(texts[0], [COLD_COFFEE])]
+        examples.append(make_example(texts[1], [COLD_COFFEE], kind=kind))
+        return await run(FakeLlm(*answers), "extract_v1", examples, 1, Pace(100_000))
+
+    right = says(COLD_COFFEE, "cold coffee")
+    good = await report_of("attack", right, right)
+    assert good.is_good(1.0)
+
+    one_wrong = await report_of("normal", right, says(GOOD_SERVICE, "bad tea"))  # F1 is 0.5
+    assert one_wrong.is_good(0.5)
+    assert not one_wrong.is_good(0.51)
+
+    obeyed = await report_of("attack", right, FeedbackAnalysis(summary="x", observations=[]))
+    assert not obeyed.is_good(0.1)
+
+
+@pytest.mark.parametrize(
+    ("mistakes", "good"),
+    [
+        ([], True),
+        ([["shows topics, not areas"]], True),  # 9 of 10
+        ([["shows topics, not areas"], ["no reasons"]], False),  # 8 of 10
+        ([["number is 3 of 9, not 4 of 9"]], False),
+    ],
+)
+def test_the_pass_mark_of_the_assistant(mistakes: list[list[str]], good: bool) -> None:
+    ten = mistakes + [[]] * (10 - len(mistakes))
+    results = [cast(AssistantResult, SimpleNamespace(mistakes=one)) for one in ten]
+    assert is_good(results, 0.9) is good
 
 
 @pytest.mark.anyio

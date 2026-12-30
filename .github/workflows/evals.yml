@@ -1,0 +1,59 @@
+# Tests check the code, evals check the AI. This runs only when something changed that the AI sees,
+# because it asks the real AI and needs about 15 minutes with the limits of a free key.
+name: Evals
+
+on:
+  push:
+    branches: [main]
+    paths: &what_the_ai_sees
+      - backend/app/modules/extraction/**
+      - backend/app/modules/assistant/**
+      - backend/app/modules/search/**
+      - backend/app/providers/llm.py
+      - backend/app/providers/gemini_embedder.py
+      - backend/app/core/config.py # the names of the models and prompts
+      - backend/evals/**
+      - .github/workflows/evals.yml
+  pull_request:
+    paths: *what_the_ai_sees
+  workflow_dispatch:
+
+# Two runs at once would share one limit of the AI company.
+concurrency: evals
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      SARVAM_API_KEY: not-needed-here
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - name: Without a key there is nothing to do
+        if: env.GEMINI_API_KEY == ''
+        run: |
+          echo "::warning::The AI was NOT checked. Add the secret GEMINI_API_KEY in the settings."
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: env.GEMINI_API_KEY != ''
+        with:
+          version: "0.14.0"
+      - name: Start what the evals need
+        if: env.GEMINI_API_KEY != ''
+        run: |
+          cp ../.env.example .env
+          docker compose -f ../infra/docker-compose.yml up -d --wait
+          uv sync --frozen
+          uv run alembic upgrade head
+      - name: Text to points
+        if: env.GEMINI_API_KEY != ''
+        run: uv run python -m evals.run_extraction --at-least 0.93
+      - name: Questions of the owner
+        if: env.GEMINI_API_KEY != ''
+        run: uv run python -m evals.run_assistant --split dev --at-least 0.9

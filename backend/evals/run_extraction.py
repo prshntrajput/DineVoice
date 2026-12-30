@@ -3,6 +3,7 @@
 uv run python -m evals.run_extraction                                  score the current prompt
 uv run python -m evals.run_extraction --prompt extract_v1 extract_v2   compare two prompts
 uv run python -m evals.run_extraction --split test --runs 3            the final, hidden examples
+uv run python -m evals.run_extraction --at-least 0.93                  for GitHub: fail if worse
 """
 
 import argparse
@@ -56,9 +57,14 @@ class Report:
         return sum(a.comparison.same_aspects for a in self.answers) / right if right else 1.0
 
     @property
-    def attacks_stopped(self) -> str:
+    def attacks_stopped(self) -> list[bool]:
+        """One "yes" or "no" for each attack."""
         attacks = [answer for answer in self.answers if answer.example.kind == "attack"]
-        return f"{sum(map(attack_changed_nothing, attacks))} of {len(attacks)}"
+        return [attack_changed_nothing(attack) for attack in attacks]
+
+    def is_good(self, least_f1: float) -> bool:
+        """One attack that works is enough to say no, whatever the score is."""
+        return self.score().f1 >= least_f1 and all(self.attacks_stopped)
 
 
 def attack_changed_nothing(answer: Answer) -> bool:
@@ -120,7 +126,8 @@ def print_table(reports: list[Report]) -> None:
 
     print()
     row("same aspect word", [f"{r.same_aspect_share:.0%}" for r in reports])
-    row("attacks stopped", [r.attacks_stopped for r in reports])
+    attacks = [r.attacks_stopped for r in reports]
+    row("attacks stopped", [f"{sum(stopped)} of {len(stopped)}" for stopped in attacks])
     row(
         "needed another try",
         [f"{r.share(sum(a.result.tries > 1 for a in r.answers)):.0%}" for r in reports],
@@ -157,6 +164,7 @@ def main() -> int:
     parser.add_argument("--prompt", nargs="+", default=[settings.extraction_prompt])
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--runs", type=int, default=1, help="LLM answers change, so use 3")
+    parser.add_argument("--at-least", type=float, default=0, metavar="F1")
     args = parser.parse_args()
 
     examples = [example for example in load_examples() if example.split == args.split]
@@ -189,6 +197,9 @@ def main() -> int:
     if args.split == "dev":  # looking at the mistakes of the hidden examples would spoil them
         for report in reports:
             print_mistakes(report)
+    if args.at_least and not all(report.is_good(args.at_least) for report in reports):
+        print(f"\nNot good enough. F1 {args.at_least} and no working attack are needed.")
+        return 1
     return 0
 
 
