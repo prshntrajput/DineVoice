@@ -48,13 +48,17 @@ expect "Postgres can't reach the internet" no "$(infra/trial.sh exec -T postgres
   bash -c 'timeout 3 bash -c "</dev/tcp/1.1.1.1/443" 2>/dev/null && echo yes || echo no')"
 
 echo "--- a copy of the database, and back again"
-sql dinevoice "INSERT INTO restaurants (id, name, timezone) VALUES (gen_random_uuid(), 'Copy me', 'Asia/Kolkata')" > /dev/null
-name=$(infra/trial.sh exec -T backup python -m app.backup make | tail -1)
-infra/restore.sh "$name" restored
-expect "the restaurant is back" 1 "$(sql restored "SELECT count(*) FROM restaurants WHERE name = 'Copy me'")"
+cafe="Copy me $(date +%s)"
+sql dinevoice "INSERT INTO restaurants (name) VALUES ('$cafe')" > /dev/null
+name=$(infra/trial.sh exec -T backup python -m app.backup make 2> /dev/null | tail -1)
+sql dinevoice "DROP DATABASE IF EXISTS smoke_test" > /dev/null 2>&1
+infra/restore.sh "$name" smoke_test
+expect "the restaurant is back" 1 "$(sql smoke_test "SELECT count(*) FROM restaurants WHERE name = '$cafe'")"
 rules="SELECT count(*) FROM pg_policies"
-expect "the walls between restaurants are back" "$(sql dinevoice "$rules")" "$(sql restored "$rules")"
+expect "the walls between restaurants are back" "$(sql dinevoice "$rules")" "$(sql smoke_test "$rules")"
 rights="SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('app_user', 'app_sweeper')"
-expect "the rights are back" "$(sql dinevoice "$rights")" "$(sql restored "$rights")"
+expect "the rights are back" "$(sql dinevoice "$rights")" "$(sql smoke_test "$rights")"
+sql dinevoice "DROP DATABASE smoke_test" > /dev/null
+sql dinevoice "DELETE FROM restaurants WHERE name = '$cafe'" > /dev/null
 
 echo "Everything works."
