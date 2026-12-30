@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import type { Schemas } from "../src/lib/api/client";
 import { FakeDashboard, REPORT } from "./fake-dashboard";
 

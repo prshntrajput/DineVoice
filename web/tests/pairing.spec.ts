@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { FakeApi } from "./fake-api";
 
 test("a new tablet asks for its code and then shows the first screen", async ({ page }) => {

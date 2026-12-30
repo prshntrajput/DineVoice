@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { FakeDashboard, NUMBERS } from "./fake-dashboard";
 
 async function open(page: Page, numbers = NUMBERS, address = "/dashboard") {

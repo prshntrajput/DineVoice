@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anek_Devanagari } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 // One family for both scripts, so Hindi and English look like equals.
@@ -18,7 +19,10 @@ export const viewport: Viewport = {
   themeColor: "#0f5b3c",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Every visit gets its own page. A page made at build time could not have the secret number
+  // that src/proxy.ts makes for each visit.
+  await connection();
   return (
     <html lang="en" className={anek.variable}>
       <body>{children}</body>

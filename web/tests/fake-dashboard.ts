@@ -239,7 +239,8 @@ export class FakeDashboard {
     if (path.endsWith("/retry")) return this.retry(route, path.split("/")[2]);
     if (request.method() === "DELETE") return this.delete(route, path.split("/")[2]);
     if (path.endsWith("/audio")) {
-      return route.fulfill({ json: { url: "/made-up-recording" } });
+      // Recordings come from another address than our pages, and the browser must allow it.
+      return route.fulfill({ json: { url: "http://localhost:8333/made-up-recording" } });
     }
     const found = this.feedback.find(({ id }) => path === `/feedback/${id}`);
     return found ? route.fulfill({ json: found }) : refuse(route, 404, "feedback_not_found");
