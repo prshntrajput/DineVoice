@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.core.db import Database
 from app.core.errors import NotAudio
+from app.core.logs import add_to_log_context
 from app.modules.devices.service import KnownDevice
 from app.modules.feedback import repository
 from app.modules.feedback.file_type import audio_type
@@ -49,6 +50,7 @@ class FeedbackService:
                 consent_version=consent_version,
             )
         if added:
+            add_to_log_context(feedback_id=added)
             await ask_for_processing(self._jobs, device.restaurant_id, added)
             return added
 

@@ -1,7 +1,6 @@
 """The owner's assistant with a real Postgres and Redis. Only the AI is made up."""
 
 import asyncio
-import logging
 import random
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
@@ -30,6 +29,7 @@ from app.modules.search.service import SearchService
 from app.modules.usage.budget import DailyBudget
 from app.providers.interfaces import LlmAnswer
 from app.tables import AiUsage, AssistantLog
+from tests.conftest import Logs
 from tests.fake_embedder import FakeEmbedder
 from tests.integration.conftest import error_code, from_ip, log_in
 from tests.integration.test_dashboard import COFFEE, SERVICE, add, ids
@@ -413,13 +413,12 @@ async def test_a_refused_question_is_not_remembered(desk: Desk) -> None:
 
 
 async def test_the_log_has_ids_and_no_customer_words(
-    desk: Desk, owner: AsyncEngine, caplog: pytest.LogCaptureFixture
+    desk: Desk, owner: AsyncEngine, logs: Logs
 ) -> None:
     feedback_id = await add(owner, COFFEE, COFFEE_PRICE, at=noon(1))
     await desk.index(await restaurant(owner))
     desk.prepare(ABOUT_COFFEE, COLD)
-    with caplog.at_level(logging.DEBUG):
-        await desk.ask("why the coffee?")
+    await desk.ask("why the coffee?")
 
     async with owner.connect() as connection:
         (log,) = (await connection.execute(select(AssistantLog))).all()
@@ -429,7 +428,7 @@ async def test_the_log_has_ids_and_no_customer_words(
     assert log.feedback_ids == [UUID(feedback_id)]
     saved = str(log)
     assert "cold" not in saved and "ठंडी" not in saved
-    assert "why the coffee" not in caplog.text and "ठंडी" not in caplog.text
+    assert "why the coffee" not in logs.text and "ठंडी" not in logs.text
 
 
 async def test_a_removed_manager_leaves_only_the_question(

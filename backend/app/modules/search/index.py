@@ -57,9 +57,9 @@ class SearchIndex:
                 if len(points) < POINTS_PER_CALL:
                     break
         except (TemporaryProviderError, PermanentProviderError) as error:
-            logger.warning("restaurant_id=%s misses vectors: code=%s", restaurant_id, error.code)
+            logger.warning("vectors_missing", extra={"reason": error.code})
         if made:
-            logger.info("restaurant_id=%s got %s new vectors", restaurant_id, made)
+            logger.info("vectors_made", extra={"vectors": made})
 
     async def _without_vector(
         self, restaurant_id: UUID, feedback_id: UUID | None

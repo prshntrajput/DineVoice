@@ -61,7 +61,7 @@ class RateLimiter:
             for limit, name, who in counts:
                 await self.count(limit, name, str(who))
         except TemporaryProviderError:
-            logger.warning("Redis is down, so nobody counts: %s", counts[0][1])
+            logger.warning("nobody_counts_requests", extra={"counter": counts[0][1]})
 
     async def close(self) -> None:
         await self._connections.aclose()

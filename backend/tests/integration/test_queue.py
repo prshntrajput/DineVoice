@@ -8,10 +8,13 @@ import pytest
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
+from taskiq.receiver import Receiver
 
 from app.core import queue
 from app.core.config import Settings
-from app.core.queue import RedisJobQueue, create_broker
+from app.core.logs import start_log_context
+from app.core.queue import PROCESS_FEEDBACK, RedisJobQueue, create_broker
+from tests.conftest import Logs
 
 pytestmark = pytest.mark.anyio
 
@@ -38,6 +41,34 @@ async def test_an_idle_worker_keeps_listening(
 
     assert str(feedback_id).encode() in job
     assert caplog.text == ""  # a quiet restaurant is not a problem, so no warning
+
+
+@pytest.mark.parametrize("breaks", [False, True])
+async def test_the_number_of_the_request_travels_with_the_job(
+    redis: Redis, logs: Logs, breaks: bool
+) -> None:
+    broker = create_broker(Settings())
+
+    @broker.task(PROCESS_FEEDBACK)
+    async def work(restaurant_id: str, feedback_id: str) -> None:
+        if breaks:
+            raise ValueError("a customer said this")
+
+    restaurant_id, feedback_id = uuid4(), uuid4()
+    start_log_context(request_id="request-of-the-tablet")
+    await RedisJobQueue(broker).add_feedback(restaurant_id, feedback_id)
+    start_log_context()  # the worker is another program and knows nothing of it
+    async with asyncio.timeout(5):
+        message = await anext(broker.listen())
+    await Receiver(broker).callback(message)
+    await broker.shutdown()
+
+    (line,) = logs.of("job")
+    assert line["request_id"] == "request-of-the-tablet"
+    assert (line["restaurant_id"], line["feedback_id"]) == (str(restaurant_id), str(feedback_id))
+    assert (line["job"], line["worked"]) == (PROCESS_FEEDBACK, not breaks)
+    assert "a customer said this" not in logs.text
+    assert ("ValueError" in logs.text) == breaks
 
 
 @pytest.mark.parametrize("error", [RedisConnectionError("gone"), RedisTimeoutError("slow")])

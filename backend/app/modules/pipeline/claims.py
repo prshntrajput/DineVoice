@@ -12,17 +12,22 @@ from sqlalchemy import and_, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.feedback.models import Feedback
+from app.modules.usage.budget import DAILY_LIMIT
 
 # Must be longer than the time limit of one job. If not, two workers do the same work.
 LOCK_TIME = timedelta(minutes=10)
-MAX_ATTEMPTS = 5
-# How long to wait after attempt 1, 2, 3 and 4.
+# How long to wait after each attempt. Together about 15 hours, so a service can be down for a
+# whole night and no recording is lost.
 WAITS = (
     timedelta(minutes=1),
     timedelta(minutes=5),
     timedelta(minutes=15),
-    timedelta(minutes=60),
+    timedelta(hours=1),
+    timedelta(hours=2),
+    timedelta(hours=4),
+    timedelta(hours=8),
 )
+MAX_ATTEMPTS = len(WAITS) + 1
 
 
 class LostLock(Exception):
@@ -108,6 +113,7 @@ async def finish(
         error_code=error_code,
         lock_token=None,
         locked_until=None,
+        finished_at=func.now(),
         **other_values,
     )
 
@@ -116,13 +122,18 @@ async def wait_for_limit(
     session: AsyncSession, job: Claim, error_code: str, seconds: float
 ) -> None:
     """One of our own limits is full. That is not a failed attempt, so we give it back."""
+    next_attempt = func.now() + timedelta(seconds=seconds)
+    # Tomorrow is a plan. But if we are only too slow in this minute, the customer's feedback is
+    # still late because of us, and the monitor should see that.
+    ready = next_attempt if error_code == DAILY_LIMIT else Feedback.ready_at
     await update_if_mine(
         session,
         job,
         status="queued",
         error_code=error_code,
         attempts=Feedback.attempts - 1,
-        next_attempt_at=func.now() + timedelta(seconds=seconds),
+        next_attempt_at=next_attempt,
+        ready_at=ready,
         lock_token=None,
         locked_until=None,
     )
@@ -142,6 +153,7 @@ async def try_later(
         status="queued",
         error_code=error_code,
         next_attempt_at=func.now() + wait,
+        ready_at=func.now() + wait,
         lock_token=None,
         locked_until=None,
     )

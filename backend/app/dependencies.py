@@ -9,6 +9,7 @@ from app.core.config import Settings, get_settings
 from app.core.cookies import DEVICE_COOKIE, SESSION_COOKIE
 from app.core.db import Database
 from app.core.errors import NotAllowed
+from app.core.logs import add_to_log_context
 from app.core.rate_limit import RateLimiter
 from app.modules.assistant.service import Assistant
 from app.modules.auth.managers import ManagerService
@@ -64,7 +65,9 @@ LimiterDep = Annotated[RateLimiter, Depends(get_limiter)]
 async def get_current_device(
     devices: DeviceServiceDep, token: Annotated[str | None, Depends(device_cookie)]
 ) -> KnownDevice:
-    return await devices.recognize(token)
+    device = await devices.recognize(token)
+    add_to_log_context(restaurant_id=device.restaurant_id, device_id=device.id)
+    return device
 
 
 CurrentDevice = Annotated[KnownDevice, Depends(get_current_device)]
@@ -98,6 +101,7 @@ async def get_current_user(
 ) -> KnownUser:
     """Every route for logged-in people uses this, so they all share one limit."""
     user = await auth.recognize(token)
+    add_to_log_context(restaurant_id=user.restaurant_id, user_id=user.id)
     await limiter.count_if_possible(("120/minute", "user", user.id))
     return user
 

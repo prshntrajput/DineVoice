@@ -92,6 +92,7 @@ async def approve(
             attempts=0,
             error_code=None,
             next_attempt_at=func.now() + timedelta(minutes=1),
+            ready_at=func.now(),
         )
         .returning(Feedback.id)
     )
@@ -117,6 +118,7 @@ async def try_again(session: AsyncSession, restaurant_id: UUID, feedback_id: UUI
             attempts=0,
             error_code=None,
             next_attempt_at=func.now() + timedelta(minutes=1),
+            ready_at=func.now(),
         )
         .returning(Feedback.id)
     )

@@ -91,12 +91,12 @@ class Assistant:
             async with asyncio.timeout(self._max_seconds):
                 end = await self._graph.ainvoke(start, {"recursion_limit": MAX_STEPS})
         except TimeoutError as error:
-            logger.warning("the assistant needed more than %s seconds", self._max_seconds)
+            logger.warning("assistant_too_slow", extra={"max_seconds": self._max_seconds})
             raise TemporaryProviderError("assistant_unavailable") from error
         except OwnLimitReached:
             raise  # nothing is broken, and the page can say when it works again
         except (TemporaryProviderError, PermanentProviderError) as error:
-            logger.warning("the assistant does not work: code=%s", error.code)
+            logger.warning("assistant_unavailable", extra={"reason": error.code})
             raise TemporaryProviderError("assistant_unavailable") from error
         return cast(AssistantState, end)
 

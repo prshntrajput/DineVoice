@@ -64,7 +64,8 @@ def to_our_error(error: ModelError | httpx2.TransportError) -> AppError:
     # For a wrong key, Google answers "400 bad request" and not "401 wrong key".
     wrong_key = isinstance(error, ModelAuthenticationError | ModelPermissionDeniedError)
     if wrong_key or "API_KEY_INVALID" in str(error):
-        return PermanentProviderError("llm_auth")
+        # The feedback is fine, so it waits until someone has repaired the key.
+        return TemporaryProviderError("llm_auth", retry_after=3600)
     return PermanentProviderError("llm_bad_request")
 
 

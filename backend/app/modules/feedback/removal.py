@@ -64,6 +64,6 @@ async def delete_old_audio_everywhere(database: Database, remover: FeedbackRemov
         for restaurant_id in await list_restaurant_ids(database):
             deleted += await remover.delete_old_audio(restaurant_id)
     except TemporaryProviderError as error:
-        logger.warning("old recordings are not deleted yet: code=%s", error.code)
+        logger.warning("old_audio_not_deleted", extra={"reason": error.code})
     if deleted:
-        logger.info("deleted %s recordings that were older than 30 days", deleted)
+        logger.info("old_audio_deleted", extra={"files": deleted})

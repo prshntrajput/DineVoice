@@ -1,6 +1,6 @@
 """Takes jobs from the queue and does the slow work. scheduler.py adds the timed jobs.
 
-uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 10
+uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 20
 """
 
 from typing import Annotated
@@ -11,6 +11,8 @@ from taskiq import TaskiqDepends, TaskiqEvents, TaskiqState
 import app.tables  # noqa: F401 - SQLAlchemy must know all tables before the first query
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
+from app.core.heartbeat import Heartbeat
+from app.core.logs import set_up_logs
 from app.core.queue import (
     MAKE_REPORT,
     MAKE_VECTORS,
@@ -26,6 +28,7 @@ from app.modules.search.index import ask_for_missing_vectors
 from app.providers.s3_storage import S3Storage, create_s3_client
 from app.services import create_pipeline, create_report_maker, create_search_index
 
+set_up_logs()
 broker = create_broker(get_settings())
 
 
@@ -45,11 +48,13 @@ async def start(state: TaskiqState) -> None:
     storage = S3Storage(create_s3_client(settings), settings.s3_bucket)
     state.remover = FeedbackRemover(state.database, storage)
     state.sweeper = Sweeper(state.sweeper_engine, state.jobs)
+    state.heartbeat = Heartbeat(settings.redis_url)
 
 
 @broker.on_event(TaskiqEvents.WORKER_SHUTDOWN)
 async def stop(state: TaskiqState) -> None:
     await state.limiter.close()
+    await state.heartbeat.close()
     await state.engine.dispose()
     await state.sweeper_engine.dispose()
 
@@ -65,6 +70,8 @@ async def process_feedback(
 async def sweep(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
     """Every minute. Two sweeps at the same time are fine."""
     await state.sweeper.sweep()
+    # It proves that the scheduler, Redis, the worker and Postgres all work.
+    await state.heartbeat.beat()
 
 
 @broker.task(MAKE_REPORT)

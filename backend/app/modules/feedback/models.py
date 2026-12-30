@@ -69,6 +69,11 @@ class Feedback(Base):
         DateTime(timezone=True), server_default=text("now() + interval '1 minute'")
     )
 
+    # Since when a worker could read it. While it waits for a service that is down, this is the
+    # time of the next attempt. So finished_at - ready_at is only the time that we needed.
+    ready_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     summary: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

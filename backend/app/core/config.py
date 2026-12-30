@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     plan_prompt: str = "plan_v1"
     answer_prompt: str = "answer_v1"
 
+    # A chat room in Slack or Discord that hears about problems. Whoever knows it can write there.
+    alert_webhook_url: SecretStr | None = None
+
     # The address of our web app, as the browser shows it. Changes from other sites are refused.
     web_origin: str = "http://localhost:3000"
 

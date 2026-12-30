@@ -3,6 +3,7 @@
 import logging
 import math
 import re
+import time
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from uuid import uuid4
@@ -28,12 +29,15 @@ from app.core.errors import (
     TemporaryProviderError,
     TooManyRequests,
 )
+from app.core.logs import add_to_log_context, start_log_context
 
 logger = logging.getLogger(__name__)
 
 # The biggest honest one is a corrected feedback with all its quotes, and it is far smaller.
 MAX_JSON_BYTES = 100_000
 UPLOAD_PATH = "/api/v1/feedback"
+# Something asks these every few seconds. A line for each good answer would only hide the others.
+HEALTH_PATHS = "/api/v1/health/"
 
 # Only here an error gets an HTTP number. The services don't know about HTTP.
 ANSWERS: dict[type[AppError], tuple[int, str]] = {
@@ -64,23 +68,49 @@ class ErrorAnswer(BaseModel):
 
 def error_answer(request: Request, status: int, code: str, message: str) -> JSONResponse:
     request_id = request.state.request_id
-    if status >= 500:
-        # Only the code. The text of an error could hold a customer's words.
-        logger.error("status=%s code=%s request_id=%s", status, code, request_id)
+    add_to_log_context(code=code)  # log_request writes it
     detail = ErrorDetail(code=code, message=message, request_id=request_id)
     return JSONResponse(ErrorAnswer(error=detail).model_dump(), status_code=status)
 
 
-async def add_request_id(
+async def follow_request(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     """The same number is in our answer and in our logs, so we can find one failed request."""
     request.state.request_id = uuid4().hex
-    response = await call_next(request)
+    start_log_context(request_id=request.state.request_id)
+    started = time.perf_counter()
+    status = 500  # it stays like this if an error flies through that nobody planned for
+    try:
+        response = await call_next(request)
+        status = response.status_code
+    finally:
+        log_request(request, status, time.perf_counter() - started)
     response.headers["X-Request-ID"] = request.state.request_id
     # Answers hold customers' words. No browser or proxy may keep a copy after the logout.
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def log_request(request: Request, status: int, seconds: float) -> None:
+    if status < 400 and request.url.path.startswith(HEALTH_PATHS):
+        return
+    # The path as we wrote it in the code, like "/feedback/{feedback_id}". Never the real
+    # address: after the "?" there can be anything.
+    route = request.scope.get("route")
+    feedback_id = request.path_params.get("feedback_id")
+    if feedback_id:
+        add_to_log_context(feedback_id=feedback_id)
+    logger.log(
+        logging.ERROR if status >= 500 else logging.INFO,
+        "request",
+        extra={
+            "method": request.method,
+            "path": getattr(route, "path", "unknown"),
+            "status": status,
+            "duration_ms": round(seconds * 1000),
+        },
+    )
 
 
 class SmallRequests:
@@ -134,12 +164,13 @@ async def on_wrong_input(request: Request, error: Exception) -> JSONResponse:
 
 async def on_unknown_error(request: Request, error: Exception) -> JSONResponse:
     """Never show details to the outside. They are in the server log."""
+    logger.error("unknown_error", exc_info=error)
     return error_answer(request, 500, "server_error", "Something went wrong on our side.")
 
 
 def set_up_api(app: FastAPI) -> None:
     app.add_middleware(SmallRequests, max_bytes=MAX_JSON_BYTES, not_for=UPLOAD_PATH)
-    app.middleware("http")(add_request_id)
+    app.middleware("http")(follow_request)
     app.add_exception_handler(AppError, on_app_error)
     app.add_exception_handler(HTTPException, on_http_error)
     app.add_exception_handler(RequestValidationError, on_wrong_input)

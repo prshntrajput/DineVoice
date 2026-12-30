@@ -30,10 +30,11 @@ def asked_wait(error: BaseException) -> float | None:
 
 def to_our_error(error: ApiError | httpx.TransportError) -> AppError:
     status = error.status_code if isinstance(error, ApiError) else None
+    # Nothing is wrong with the recording, so it waits. But someone has to repair the key or pay
+    # first, so an early try is useless. The monitor tells us at once.
     if status in {401, 403}:
-        return PermanentProviderError("stt_auth")
+        return TemporaryProviderError("stt_auth", retry_after=3600)
     if status == 402:
-        # Someone has to add money first, so an early try is useless.
         return TemporaryProviderError("stt_no_credits", retry_after=3600)
     if status is not None and 400 <= status < 500 and not is_temporary(error):
         return PermanentProviderError("stt_bad_audio")

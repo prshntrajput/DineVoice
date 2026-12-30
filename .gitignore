@@ -25,6 +25,7 @@ node_modules/
 
 # cost of each AI call on this computer
 /backend/usage.jsonl
+/backend/loadtest/logs/
 
 # recordings are personal data
 /clips/

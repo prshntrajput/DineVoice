@@ -173,7 +173,7 @@ After 3 wrong AI answers, a feedback is marked `needs_review`. A manager reads t
 - A worker claims a feedback with one SQL statement and gets a secret lock token for 10 minutes. If 20 workers get the same job, only one does it.
 - Every save checks the token. A slow worker that lost its lock can't write over the new result.
 - The transcript is saved as soon as it exists, so a crash after that never pays for speech to text twice.
-- If a service is down, the feedback waits 1, 5, 15 and then 60 minutes, or as long as the service asks. After 5 attempts it is marked as failed.
+- If a service is down, the feedback waits 1 minute, then 5, 15 and 60, then 2, 4 and 8 hours, or as long as the service asks. So Sarvam can be down for a whole night and no recording is lost. After 8 attempts it is marked as failed, and the owner can try it again with one click.
 - No database connection is held while waiting for an AI service.
 - Every minute a sweeper looks in Postgres for stuck feedback and puts it back in the queue. So a killed worker or a lost Redis loses nothing.
 
@@ -238,6 +238,42 @@ What I learned from it:
 - The app logs in as a database user that can't change tables or turn this protection off.
 - Two-column foreign keys stop a feedback from pointing to another restaurant's tablet.
 
+## Limits for speed and money
+
+- **Against a surprise bill:** the AI may cost 200 rupees a day for each restaurant. After that, new recordings are still saved, and the AI reads them after midnight. The home page says so. One feedback can never cause more than 12 LLM calls, even with a bug.
+- **The owner sees the cost** of today and of this month, for each kind of work.
+- **Against too many requests:** 10 uploads a minute for each tablet, 120 requests a minute for each person, and stricter ones for the login and the assistant. The tablet waits and sends again, so a limit never loses a recording.
+- **Not too fast for others:** Sarvam and Google allow only so many calls a minute. All workers count together in Redis and wait for their turn.
+- **If Redis is down,** recordings are still taken, because losing them is worse. The login and the assistant stop, because nobody would count the guesses and the money.
+
+## Deleting what customers said
+
+- Recordings are deleted after 30 days. The text has no voice in it and stays.
+- The owner can delete one feedback. Its recording, text, points and vectors are gone at once. Reports and old answers of the assistant hold only its ID, so its words are gone there too.
+- The file is always deleted before the row. If something stops in between, the row still knows the file, and the next try finishes it.
+
+## Knowing what happens
+
+Every event is one line of JSON:
+
+```json
+{"time": "2026-12-30T22:31:07.215+00:00", "level": "INFO", "event": "feedback_read", "request_id": "4d17573f...", "restaurant_id": "7214d896...", "feedback_id": "d56f6a42...", "attempt": 1, "status": "done"}
+```
+
+- The number of a request travels with the job, so one ID shows the whole way from the tablet to the points.
+- The words of a customer are never in the logs. Even an error is logged only with its type and its place in the code, because its text could hold them. Tests check this with all packages at their most talkative level.
+- A small program of its own looks at everything each minute. It sends a message to Slack or Discord when recordings wait too long, when the worker stands still, when too many fail, when Sarvam or Google refuse our key, or when a restaurant gets close to its limit. It tells a problem once, reminds every hour, and says when it is solved.
+- I stopped the worker on purpose, and the message came after 5 minutes.
+
+What happens when something is down:
+
+| Down | Customers | The owner |
+|---|---|---|
+| Sarvam or Google | Notice nothing | New feedback comes later. The dashboard works, the assistant says that it can't answer now |
+| Redis | Notice nothing | Can't log in. Who is logged in already sees everything |
+| The worker | Notice nothing | New feedback comes when it runs again |
+| Postgres or the storage | The tablet keeps the recording and sends it later | The dashboard shows an error |
+
 ## Login
 
 - Passwords are saved as Argon2id hashes. The cookie holds a random token, and the database holds only its hash.
@@ -273,10 +309,13 @@ uv run alembic upgrade head      # makes the tables
 uv run fastapi dev app/main.py    # http://127.0.0.1:8000/api/v1/health/live
 
 # in a second terminal, the worker
-uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 10
+uv run taskiq worker app.worker:broker --workers 1 --max-async-tasks 20
 
 # in a third terminal, the timed jobs
 uv run taskiq scheduler app.scheduler:scheduler
+
+# if you like, the program that watches everything
+uv run python -m app.monitor
 
 # in a fourth terminal, the web app
 cd web
@@ -339,6 +378,12 @@ Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. 
 
 ```bash
 uv run ruff check . && uv run mypy app && uv run pytest
+```
+
+Send 200 recordings in one minute and let the worker crash in the middle. Sarvam and Google are fake here, everything else is real:
+
+```bash
+uv run python -m loadtest.run
 ```
 
 Check the web app. The tests open a real browser with a made-up API and a made-up microphone:

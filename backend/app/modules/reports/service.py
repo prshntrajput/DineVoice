@@ -51,7 +51,9 @@ class ReportMaker:
             await self._add_words(report)
         except (TemporaryProviderError, PermanentProviderError) as error:
             # It is still "waiting", so the next hour tries again.
-            logger.warning("report_id=%s has no words yet: code=%s", report.id, error.code)
+            logger.warning(
+                "report_has_no_words", extra={"report_id": report.id, "reason": error.code}
+            )
 
     async def _save_facts(
         self, restaurant_id: UUID, zone: ZoneInfo, from_day: date, to_day: date
@@ -80,4 +82,4 @@ class ReportMaker:
             await repository.save_words(
                 session, report, words, self._writer.prompt_version, self._writer.model
             )
-        logger.info("report_id=%s words=%s", report.id, "done" if words else "failed")
+        logger.info("report_finished", extra={"report_id": report.id, "words": bool(words)})

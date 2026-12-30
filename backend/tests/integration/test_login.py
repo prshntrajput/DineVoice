@@ -205,6 +205,7 @@ def routes() -> list[tuple[str, str]]:
 
 OPEN_TO_ALL = {
     ("GET", "/api/v1/health/live"),
+    ("GET", "/api/v1/health/ready"),
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/logout"),
     ("POST", "/api/v1/devices/pair"),

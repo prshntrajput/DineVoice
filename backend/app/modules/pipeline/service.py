@@ -12,6 +12,7 @@ from app.core.errors import (
     PermanentProviderError,
     TemporaryProviderError,
 )
+from app.core.logs import add_to_log_context
 from app.modules.pipeline import claims
 from app.modules.pipeline.claims import Claim, LostLock
 from app.modules.pipeline.graph import MAX_STEPS, build_graph
@@ -49,14 +50,13 @@ class FeedbackPipeline:
         async with self._database.for_restaurant(restaurant_id) as session:
             job = await claims.claim(session, restaurant_id, feedback_id)
         if job is None:
-            logger.info("feedback_id=%s skipped, nothing to do", feedback_id)
+            logger.info("feedback_skipped")
             return
         try:
             status = await self._run_and_handle_errors(job)
         except LostLock:
             status = "lost_lock"
-        # Only IDs and states. Never the customer's words.
-        logger.info("feedback_id=%s attempt=%s status=%s", feedback_id, job.attempts, status)
+        logger.info("feedback_read", extra={"attempt": job.attempts, "status": status})
 
     async def _run_and_handle_errors(self, job: Claim) -> str:
         """An unplanned error is not caught here. The lock ends later, and then it is retried."""
@@ -66,11 +66,13 @@ class FeedbackPipeline:
         except (BadAudio, PermanentProviderError) as error:
             async with self._database.for_restaurant(job.restaurant_id) as session:
                 await claims.finish(session, job, "failed", error_code=error.code)
-            return f"failed code={error.code}"
+            add_to_log_context(code=error.code)
+            return "failed"
         except OwnLimitReached as error:
             async with self._database.for_restaurant(job.restaurant_id) as session:
                 await claims.wait_for_limit(session, job, error.code, error.retry_after or 0)
-            return f"waits code={error.code}"
+            add_to_log_context(code=error.code)
+            return "waits"
         except TemporaryProviderError as error:
             return await self._try_later(job, error.code, error.retry_after)
         except TimeoutError:
@@ -79,7 +81,8 @@ class FeedbackPipeline:
     async def _try_later(self, job: Claim, code: str, at_least: float | None = None) -> str:
         async with self._database.for_restaurant(job.restaurant_id) as session:
             status = await claims.try_later(session, job, code, at_least)
-        return f"{status} code={code}"
+        add_to_log_context(code=code)
+        return status
 
     async def _run(self, job: Claim) -> str:
         end = await self._graph.ainvoke({"job": job}, {"recursion_limit": MAX_STEPS})

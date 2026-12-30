@@ -38,12 +38,10 @@ class Sweeper:
             try:
                 await self._jobs.add_feedback(row.restaurant_id, row.id)
             except TemporaryProviderError as error:
-                logger.warning("sweep stopped: code=%s", error.code)
+                logger.warning("sweep_stopped", extra={"reason": error.code})
                 return  # Redis is down. The rows are still queued, so a later sweep finds them.
         if rows:
-            logger.info(
-                "sweep: %s back in the queue, %s failed", len(waiting), len(rows) - len(waiting)
-            )
+            logger.info("sweep", extra={"queued": len(waiting), "failed": len(rows) - len(waiting)})
 
 
 def release_stuck_rows() -> ReturningUpdate[UUID, UUID, str]:
@@ -74,6 +72,7 @@ def release_stuck_rows() -> ReturningUpdate[UUID, UUID, str]:
             error_code=case(
                 (used_up, func.coalesce(Feedback.error_code, "too_many_attempts")), else_=null()
             ),
+            finished_at=case((used_up, func.now()), else_=Feedback.finished_at),
             lock_token=None,
             locked_until=None,
             next_attempt_at=func.now() + LOOK_AGAIN,

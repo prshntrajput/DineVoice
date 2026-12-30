@@ -1,7 +1,6 @@
 """Making the vectors and searching, with a real Postgres. Only the AI is fake."""
 
 import asyncio
-import logging
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
@@ -22,6 +21,7 @@ from app.modules.search.service import SearchService, search
 from app.modules.usage.prices import PRICES
 from app.providers.interfaces import JobQueue
 from app.tables import AiUsage, Device, Embedding, Feedback, ObservationRow, Restaurant
+from tests.conftest import Logs
 from tests.fake_embedder import FakeEmbedder, vector_at
 from tests.integration.conftest import OWNER_URL
 
@@ -347,19 +347,19 @@ async def test_one_run_has_an_end(cafe: Cafe, monkeypatch: pytest.MonkeyPatch) -
     "error", [TemporaryProviderError("embedder_unavailable"), PermanentProviderError("bad_vectors")]
 )
 async def test_after_an_error_the_next_run_makes_the_rest(
-    cafe: Cafe, caplog: pytest.LogCaptureFixture, error: Exception
+    cafe: Cafe, logs: Logs, error: Exception
 ) -> None:
     async def fail_from_the_second_call_on() -> None:
         cafe.embedder.error = error if len(cafe.embedder.calls) > 1 else None
 
     cafe.embedder.during = fail_from_the_second_call_on
     await cafe.add("Same words", copies=70)
-    with caplog.at_level(logging.DEBUG):
-        await cafe.index.fill(cafe.id)
+    await cafe.index.fill(cafe.id)
 
     assert len(await cafe.vectors()) == 50
-    assert f"restaurant_id={cafe.id} misses vectors" in caplog.text
-    assert "Same words" not in caplog.text
+    (line,) = logs.of("vectors_missing")
+    assert line["reason"] == str(error)
+    assert "Same words" not in logs.text
 
     cafe.embedder.during = cafe.embedder.error = None
     await cafe.index.fill(cafe.id)

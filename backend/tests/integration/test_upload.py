@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -24,6 +23,7 @@ from app.modules.devices.cli import add_tablet
 from app.modules.feedback.service import FeedbackService
 from app.providers.s3_storage import S3Storage, create_s3_client
 from app.tables import Device, Feedback
+from tests.conftest import Logs
 from tests.integration.conftest import OWNER_URL
 
 pytestmark = pytest.mark.anyio
@@ -251,7 +251,7 @@ async def test_redis_down_does_not_stop_the_customer(
     tablet: httpx.AsyncClient,
     owner: AsyncEngine,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    logs: Logs,
 ) -> None:
     monkeypatch.setenv("REDIS_URL", "redis://localhost:1/0")
     working: FeedbackService = app.state.feedback
@@ -264,22 +264,42 @@ async def test_redis_down_does_not_stop_the_customer(
     assert response.status_code == 202
     assert time.perf_counter() - started < 3
     assert await count_rows(owner) == 1
-    assert "queue_unavailable" in caplog.text
+    (line,) = logs.of("job_not_added")
+    assert line["reason"] == "queue_unavailable"
 
 
 async def test_an_unknown_error_shows_no_details(
-    tablet: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    tablet: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, logs: Logs
 ) -> None:
     async def break_down(*_: object) -> UUID:
         raise RuntimeError("private words")
 
     monkeypatch.setattr(FeedbackService, "save_recording", break_down)
-    with caplog.at_level(logging.ERROR):
-        response = await send(tablet)
+    response = await send(tablet)
 
     assert error_code(response) == (500, "server_error")
-    assert "private words" not in response.text + caplog.text
-    assert response.json()["error"]["request_id"] in caplog.text
+    assert "private words" not in response.text + logs.text
+    (line,) = logs.of("unknown_error")
+    assert line["request_id"] == response.json()["error"]["request_id"]
+    assert line["error"] == "RuntimeError"
+    assert line["places"][-1].endswith("break_down")  # the way to the mistake, without its text
+    assert logs.of("request")[-1]["status"] == 500
+
+
+async def test_one_line_for_each_request(tablet: httpx.AsyncClient, logs: Logs) -> None:
+    sent = await send(tablet)
+    assert (await tablet.get("/analytics/summary?days=7&secret=words")).status_code == 401
+    assert (await tablet.get("/no/such/page")).status_code == 404
+    assert (await tablet.get("/health/live")).status_code == 200
+
+    upload, refused, unknown = logs.of("request")  # and nothing about the good health check
+    assert upload["feedback_id"] == sent.json()["feedback_id"]
+    assert upload["restaurant_id"] and upload["device_id"]
+    assert (upload["method"], upload["path"], upload["status"]) == ("POST", "/feedback", 202)
+    assert upload["request_id"] == sent.headers["X-Request-ID"] != refused["request_id"]
+    assert (refused["path"], refused["code"]) == ("/analytics/summary", "not_logged_in")
+    assert "feedback_id" not in refused and "secret" not in logs.text
+    assert (unknown["path"], unknown["status"]) == ("unknown", 404)
 
 
 async def test_an_unknown_url_has_the_same_error_shape(api: httpx.AsyncClient) -> None:

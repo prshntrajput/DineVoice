@@ -12,12 +12,14 @@ from uuid import UUID
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
+from taskiq import TaskiqMessage, TaskiqMiddleware, TaskiqResult
 from taskiq.exceptions import TaskiqError
 from taskiq.kicker import AsyncKicker
 from taskiq_redis import ListQueueBroker
 
 from app.core.config import Settings
 from app.core.errors import TemporaryProviderError
+from app.core.logs import from_log_context, start_log_context
 
 QUEUE_NAME = "dinevoice"
 PROCESS_FEEDBACK = "process_feedback"
@@ -44,20 +46,51 @@ class SteadyBroker(ListQueueBroker):
                 async with Redis(connection_pool=self.connection_pool) as redis:
                     found = await redis.brpop([self.queue_name], timeout=LISTEN_SECONDS)
             except (RedisConnectionError, RedisTimeoutError) as error:
-                logger.warning("Redis is not there, trying again: %s", type(error).__name__)
+                logger.warning("redis_is_down", extra={"error": type(error).__name__})
                 await asyncio.sleep(1)
                 continue
             if found:
                 yield cast(bytes, found[1])
 
 
+class LogJobs(TaskiqMiddleware):
+    """The number of the request travels with the job. So the logs of the API and of the worker
+    fit together, and we can follow one recording from the tablet to its points."""
+
+    def pre_send(self, message: TaskiqMessage) -> TaskiqMessage:
+        request_id = from_log_context("request_id")
+        if request_id:
+            message.labels["request_id"] = request_id
+        return message
+
+    def pre_execute(self, message: TaskiqMessage) -> TaskiqMessage:
+        ids = dict(zip(("restaurant_id", "feedback_id"), message.args, strict=False))
+        # A timed job has no request, so its own number is used.
+        request_id = message.labels.get("request_id", message.task_id)
+        start_log_context(request_id=request_id, **ids)
+        return message
+
+    def post_execute(self, message: TaskiqMessage, result: TaskiqResult[object]) -> None:
+        logger.log(
+            logging.ERROR if result.is_err else logging.INFO,
+            "job",
+            extra={
+                "job": message.task_name,
+                "worked": not result.is_err,
+                "duration_ms": round(result.execution_time * 1000),
+            },
+        )
+
+
 def create_broker(settings: Settings) -> SteadyBroker:
-    return SteadyBroker(
+    broker = SteadyBroker(
         str(settings.redis_url),
         queue_name=QUEUE_NAME,
         socket_connect_timeout=MAX_WAIT_SECONDS,
         socket_timeout=SOCKET_SECONDS,
     )
+    broker.add_middlewares(LogJobs())
+    return broker
 
 
 class RedisJobQueue:

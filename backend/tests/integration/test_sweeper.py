@@ -6,12 +6,16 @@ from uuid import UUID
 
 import pytest
 from pydantic import PostgresDsn
+from redis.asyncio import Redis
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from taskiq import TaskiqState
 
+from app.core.config import Settings
 from app.core.db import create_engine
 from app.core.errors import TemporaryProviderError
+from app.core.heartbeat import Heartbeat
 from app.modules.pipeline.sweeper import Sweeper
 from app.tables import Feedback
 from tests.integration.conftest import SWEEPER_URL, RestaurantForTest
@@ -101,9 +105,9 @@ async def test_everything_else_is_left_alone(
     ("attempts", "old_error", "status", "error_code", "jobs"),
     [
         (1, "NULL", "queued", None, 2),
-        (4, "'llm_unavailable'", "queued", None, 2),
-        (5, "NULL", "failed", "too_many_attempts", 0),
-        (5, "'llm_unavailable'", "failed", "llm_unavailable", 0),
+        (7, "'llm_unavailable'", "queued", None, 2),
+        (8, "NULL", "failed", "too_many_attempts", 0),
+        (8, "'llm_unavailable'", "failed", "llm_unavailable", 0),
     ],
 )
 async def test_the_job_of_a_dead_worker(
@@ -133,6 +137,7 @@ async def test_the_job_of_a_dead_worker(
     async with owner.connect() as connection:
         rows = (await connection.execute(select(Feedback))).all()
     assert {(r.status, r.error_code, r.lock_token) for r in rows} == {(status, error_code, None)}
+    assert {r.finished_at is not None for r in rows} == {status == "failed"}
 
 
 async def test_two_sweepers_never_take_the_same_row(
@@ -186,13 +191,24 @@ async def test_redis_down_loses_nothing(
     assert len(queue.jobs) == 2
 
 
-@pytest.mark.parametrize("table", ["transcripts", "observations", "ai_usage", "restaurants"])
+@pytest.mark.parametrize("table", ["transcripts", "observations", "embeddings", "assistant_logs"])
 async def test_the_sweeper_can_not_read_what_customers_said(
     sweeper_engine: AsyncEngine, two_restaurants: Two, table: str
 ) -> None:
     with pytest.raises(DBAPIError, match="permission denied"):
         async with sweeper_engine.connect() as connection:
             await connection.execute(select(func.count()).select_from(text(table)))
+
+
+async def test_each_sweep_is_a_sign_of_life(sweeper: Sweeper, redis: Redis) -> None:
+    from app.worker import sweep
+
+    heartbeat = Heartbeat(Settings().redis_url)
+    state = TaskiqState()
+    state.sweeper, state.heartbeat = sweeper, heartbeat
+    await sweep(state)
+    assert await heartbeat.is_there()
+    await heartbeat.close()
 
 
 def test_the_scheduler_starts_the_timed_jobs() -> None:

@@ -1,7 +1,6 @@
 """The work of the worker, with a real Postgres, S3 and FFmpeg. Only the AI is fake."""
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -27,6 +26,7 @@ from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import LlmAnswer, Transcript
 from app.providers.s3_storage import S3Storage
 from app.tables import AiUsage, Embedding, Feedback, ObservationRow, TranscriptRow
+from tests.conftest import Logs
 from tests.fake_embedder import FakeEmbedder
 from tests.integration.conftest import OWNER_URL
 from tests.sounds import make_clip
@@ -269,7 +269,10 @@ async def test_a_slow_old_worker_can_not_save_over_the_new_one(kitchen: Kitchen)
         (1, None, "queued", 5),
         (2, None, "queued", 15),
         (3, None, "queued", 60),
-        (4, None, "failed", None),
+        (4, None, "queued", 120),
+        (5, None, "queued", 240),
+        (6, None, "queued", 480),
+        (7, None, "failed", None),
         (0, 10, "queued", 1),  # our own wait is longer, so it wins
         (0, 36_000, "queued", 600),  # a daily limit: come back when it opens
     ],
@@ -296,6 +299,11 @@ async def test_a_service_is_down_so_try_later(
         wait = feedback.next_attempt_at - now
         # Not exact, because the clock of a computer is sometimes corrected by a second or two.
         assert abs(wait - timedelta(minutes=minutes)) < timedelta(seconds=12)
+        # The monitor must not blame us for this time.
+        assert feedback.ready_at == feedback.next_attempt_at
+        assert feedback.finished_at is None
+    else:
+        assert feedback.finished_at is not None
 
 
 async def test_copies_of_a_job_do_not_use_up_the_attempts(kitchen: Kitchen) -> None:
@@ -321,11 +329,20 @@ async def test_a_later_try_clears_the_old_error(kitchen: Kitchen) -> None:
     assert len(kitchen.stt.menus) == 1
 
 
-async def test_a_wrong_key_is_not_tried_again(kitchen: Kitchen) -> None:
-    kitchen.llm.error = PermanentProviderError("llm_auth")
+async def test_a_refused_request_is_not_tried_again(kitchen: Kitchen) -> None:
+    kitchen.llm.error = PermanentProviderError("llm_bad_request")
     await kitchen.process()
     feedback = await kitchen.feedback()
-    assert (feedback.status, feedback.error_code) == ("failed", "llm_auth")
+    assert (feedback.status, feedback.error_code) == ("failed", "llm_bad_request")
+
+
+async def test_the_monitor_can_see_how_long_it_took(kitchen: Kitchen) -> None:
+    await kitchen.change(ready_at="now() - interval '30 seconds'")
+    await kitchen.process()
+    feedback = await kitchen.feedback()
+    assert feedback.finished_at is not None
+    seconds = (feedback.finished_at - feedback.ready_at).total_seconds()
+    assert 28 < seconds < 45
 
 
 async def test_silence_costs_nothing(kitchen: Kitchen, bucket: Any, silent_clip: bytes) -> None:
@@ -436,15 +453,13 @@ async def test_no_database_connection_is_held_while_the_ai_works(
     assert held == [0, 0, 0]
 
 
-async def test_the_log_has_no_customer_words(
-    kitchen: Kitchen, caplog: pytest.LogCaptureFixture
-) -> None:
-    with caplog.at_level(logging.DEBUG):
-        await kitchen.process()
+async def test_the_log_has_no_customer_words(kitchen: Kitchen, logs: Logs) -> None:
+    await kitchen.process()
 
-    assert f"feedback_id={kitchen.feedback_id} attempt=1 status=done" in caplog.text
-    assert "coffee" not in caplog.text
-    assert "अच्छी" not in caplog.text
+    (line,) = logs.of("feedback_read")
+    assert (line["attempt"], line["status"]) == (1, "done")
+    assert "coffee" not in logs.text
+    assert "अच्छी" not in logs.text
 
 
 def test_the_worker_knows_the_job_that_the_api_sends(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -18,6 +18,7 @@ from app.core.queue import QUEUE_NAME
 from app.main import app
 from app.modules.feedback import removal, repository
 from app.modules.feedback.removal import FeedbackRemover, delete_old_audio_everywhere
+from app.modules.pipeline.claims import MAX_ATTEMPTS
 from app.modules.search.index import SearchIndex
 from app.providers.s3_storage import S3Storage
 from app.tables import AiUsage, Embedding, Feedback, ObservationRow, TranscriptRow
@@ -178,7 +179,7 @@ async def test_the_storage_is_down_so_the_next_hour_deletes(
 async def test_a_failed_feedback_is_tried_again(kitchen: Kitchen, database: Database) -> None:
     """Sarvam was down for so long that all attempts are used up."""
     kitchen.stt.error = TemporaryProviderError("stt_unavailable")
-    await kitchen.change(attempts="4")
+    await kitchen.change(attempts=str(MAX_ATTEMPTS - 1), ready_at="now() - interval '1 day'")
     await kitchen.process()
     assert (await kitchen.feedback()).status == "failed"
     kitchen.stt.error = None
@@ -187,6 +188,9 @@ async def test_a_failed_feedback_is_tried_again(kitchen: Kitchen, database: Data
     await kitchen.process()
     done = await kitchen.feedback()
     assert (done.status, done.attempts, done.error_code) == ("done", 1, None)
+    # The clock starts again, or the monitor would think that we needed a day.
+    assert done.finished_at is not None
+    assert done.finished_at - done.ready_at < timedelta(minutes=1)
 
 
 async def test_try_again(boss: httpx.AsyncClient, owner: AsyncEngine, redis: Redis) -> None:
