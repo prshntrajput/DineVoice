@@ -182,3 +182,79 @@ test("when the login ends, the next answer leads to the login page", async ({ pa
   await page.getByText("Good service, but cold coffee.").click();
   await expect(page).toHaveURL("/login");
 });
+
+test("a failed recording can be tried again", async ({ page }) => {
+  await page.clock.install();
+  const api = await FakeDashboard.start(page);
+  const failed = { ...COFFEE, status: "failed" as const, transcript: "", summary: null, points: [] };
+  api.feedback = [failed];
+  await page.goto(DETAIL);
+  await expect(page.getByText("Could not be read")).toBeVisible();
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+
+  api.feedback = [COFFEE]; // the AI has read it now
+  await page.clock.runFor(4_000);
+  await expect(page.getByText("The coffee was cold.")).toBeVisible();
+});
+
+test("the AI can try again as long as there is a recording or a text", async ({ page }) => {
+  const api = await FakeDashboard.start(page);
+  const failed = { ...COFFEE, status: "failed" as const, has_audio: false, points: [] };
+  api.feedback = [failed];
+  await page.goto(DETAIL);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+
+  api.feedback = [{ ...failed, transcript: "" }];
+  await page.reload();
+  await expect(page.getByText("Could not be read")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("someone else was faster with the second try", async ({ page }) => {
+  const api = await FakeDashboard.start(page);
+  api.feedback = [{ ...COFFEE, status: "failed", points: [] }];
+  await page.goto(DETAIL);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  api.feedback = [COFFEE];
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("The coffee was cold.")).toBeVisible();
+});
+
+test("the owner deletes a feedback only after a second yes", async ({ page }) => {
+  const api = await FakeDashboard.start(page);
+  await page.goto("/dashboard/feedback");
+  await page.getByText("Good service, but cold coffee.").click(); // now the list is in the memory
+  await page.getByRole("button", { name: "Delete this feedback" }).click();
+  await expect(page.getByRole("button", { name: "Keep" })).toBeFocused();
+  await page.getByRole("button", { name: "Keep" }).click();
+  expect(api.feedback.length).toBe(1);
+
+  await page.getByRole("button", { name: "Delete this feedback" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page).toHaveURL("/dashboard/feedback");
+  await expect(page.getByRole("heading", { name: "Feedback" })).toBeVisible();
+  await expect(page.getByText("Good service, but cold coffee.")).toHaveCount(0);
+  expect(api.asked).toContain(`DELETE /feedback/${COFFEE.id}`);
+  expect(api.asked.filter((call) => call === `GET /feedback/${COFFEE.id}`).length).toBe(1);
+});
+
+test("when deleting does not work, the feedback is still here", async ({ page }) => {
+  const api = await FakeDashboard.start(page);
+  api.storageWorks = false;
+  await page.goto(DETAIL);
+  await page.getByRole("button", { name: "Delete this feedback" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByText("That did not work. Try again in a moment.")).toBeVisible();
+  await expect(page.getByText("The coffee was cold.")).toBeVisible();
+});
+
+test("a manager can not delete a feedback", async ({ page }) => {
+  const api = await FakeDashboard.start(page);
+  api.role = "manager";
+  await page.goto(DETAIL);
+  await expect(page.getByText("The coffee was cold.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete this feedback" })).toHaveCount(0);
+});

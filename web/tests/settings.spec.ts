@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { FakeDashboard } from "./fake-dashboard";
+import { COST, FakeDashboard } from "./fake-dashboard";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -131,4 +131,33 @@ test("saving after the login has ended leads to the login page", async ({ page }
   api.loggedIn = false;
   await button(page, "Save menu words").click();
   await expect(page).toHaveURL("/login");
+});
+
+test("an owner sees what the AI costs", async ({ page }) => {
+  await open(page);
+  await expect(page.getByText("₹12.40 today. The limit is ₹200.00 a day.")).toBeVisible();
+  await expect(page.getByText("₹1,310.50 this month, for 240 recordings.")).toBeVisible();
+  const table = page.getByRole("table", { name: "This month, for each kind of work" });
+  await expect(table.getByRole("row")).toHaveText([
+    "WorkTimesCost",
+    "Turning voices into text3 did not work243₹1,200.00",
+    "Finding the points in a text251₹110.40",
+    "Writing answers2₹0.10",
+    "Searching for your questions2under ₹0.01",
+  ]);
+});
+
+test("a new month has no table yet", async ({ page }) => {
+  await open(page, (api) => {
+    api.cost = { ...COST, rupees_today: 0, rupees: 0, feedbacks: 0, steps: [] };
+  });
+  await expect(page.getByText("₹0.00 this month, for 0 recordings.")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+});
+
+test("a manager does not see money", async ({ page }) => {
+  const api = await open(page, (api) => (api.role = "manager"));
+  await expect(page.getByRole("heading", { name: "Your password" })).toBeVisible();
+  await expect(page.getByText("Cost of the AI")).toHaveCount(0);
+  expect(api.asked).not.toContain("GET /usage");
 });

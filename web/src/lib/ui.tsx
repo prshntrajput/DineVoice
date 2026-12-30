@@ -77,6 +77,7 @@ type ButtonProps = {
   children: ReactNode;
   onClick?: () => void;
   busy?: boolean;
+  autoFocus?: boolean;
   look?: "main" | "quiet" | "danger";
 };
 
@@ -87,9 +88,10 @@ const BUTTON_COLORS = {
 };
 
 /** Without onClick, it sends the form around it. */
-export function Button({ children, onClick, busy = false, look = "main" }: ButtonProps) {
+export function Button({ children, onClick, busy, autoFocus, look = "main" }: ButtonProps) {
   return (
     <button
+      autoFocus={autoFocus}
       type={onClick ? "button" : "submit"}
       onClick={onClick}
       disabled={busy}

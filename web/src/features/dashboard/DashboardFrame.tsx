@@ -89,7 +89,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
           <p className="text-xl font-bold">{me.data.restaurant}</p>
           {/* On a phone, the pages get a row of their own. */}
-          <nav className="order-last flex w-full flex-wrap gap-x-4 text-base sm:order-none sm:w-auto sm:gap-x-6 sm:text-lg">
+          <nav className="order-last flex w-full flex-wrap gap-x-3 text-base sm:order-none sm:w-auto sm:gap-x-6 sm:text-lg">
             {PAGES.map(({ href, name }) => (
               <Link
                 key={href}

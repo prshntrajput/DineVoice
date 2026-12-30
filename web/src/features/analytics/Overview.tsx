@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { LimitNote } from "@/features/usage/LimitNote";
 import { problemText } from "@/lib/api/problems";
 import { ProblemNote } from "@/lib/ui";
 import { useSummary } from "./api";
@@ -17,6 +18,7 @@ export function Overview() {
   return (
     <>
       <h1 className="sr-only">Home</h1>
+      <LimitNote />
       <fieldset className="mb-8 flex flex-wrap gap-2">
         <legend className="sr-only">Period</legend>
         {PERIODS.map((period) => (

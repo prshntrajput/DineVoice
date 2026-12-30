@@ -47,6 +47,14 @@ export function getFeedback(id: string): Promise<FeedbackDetail> {
   return callApi<FeedbackDetail>(`/feedback/${encodeURIComponent(id)}`);
 }
 
+export function tryAgain(id: string): Promise<Schemas["ReviewAnswer"]> {
+  return callApi(`/feedback/${encodeURIComponent(id)}/retry`, { method: "POST" });
+}
+
+export function deleteFeedback(id: string): Promise<void> {
+  return callApi<void>(`/feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export function getAudioLink(id: string): Promise<Schemas["AudioLink"]> {
   return callApi<Schemas["AudioLink"]>(`/feedback/${encodeURIComponent(id)}/audio`);
 }

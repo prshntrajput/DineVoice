@@ -2,8 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { problemText } from "@/lib/api/problems";
-import { Button, ProblemNote } from "@/lib/ui";
+import { AskTwice } from "@/lib/AskTwice";
 
 type Props = {
   name: string;
@@ -38,18 +37,14 @@ export function RemoveRow({ name, warning, remove, list, children }: Props) {
         )}
       </div>
       {asking && (
-        <div className="space-y-3">
-          <p>{warning}</p>
-          <ProblemNote text={removing.error ? problemText(removing.error) : ""} />
-          <div className="flex flex-wrap gap-3">
-            <Button look="danger" busy={removing.isPending} onClick={() => removing.mutate()}>
-              Yes, remove {name}
-            </Button>
-            <Button look="quiet" onClick={() => setAsking(false)}>
-              Keep
-            </Button>
-          </div>
-        </div>
+        <AskTwice
+          warning={warning}
+          yes={`Yes, remove ${name}`}
+          busy={removing.isPending}
+          error={removing.error}
+          onYes={() => removing.mutate()}
+          onKeep={() => setAsking(false)}
+        />
       )}
     </li>
   );

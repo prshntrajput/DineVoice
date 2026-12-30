@@ -8,9 +8,11 @@ import { problemText } from "@/lib/api/problems";
 import { ProblemNote } from "@/lib/ui";
 import { getFeedback, type FeedbackDetail as Detail, type Point } from "./api";
 import { AudioPlayer } from "./AudioPlayer";
+import { DeleteFeedback } from "./DeleteFeedback";
 import { PointTag } from "./PointTag";
 import { useTimes } from "./times";
 import { cutIntoPieces } from "./transcript";
+import { TryAgain } from "./TryAgain";
 import { CATEGORIES, STATUSES } from "./words";
 
 const LOOK_AGAIN_MS = 3_000;
@@ -45,13 +47,22 @@ function Loaded({ feedback }: { feedback: Detail }) {
       {feedback.status !== "done" && (
         <p className="mt-4 text-xl font-bold">{STATUSES[feedback.status]}</p>
       )}
+      {feedback.status === "failed" && hasSomethingToRead(feedback) && (
+        <TryAgain id={feedback.id} />
+      )}
       {feedback.status === "needs_review" ? (
         <ReviewFeedback feedback={feedback} />
       ) : (
         <WordsAndPoints feedback={feedback} />
       )}
+      <DeleteFeedback id={feedback.id} />
     </>
   );
+}
+
+/** After 30 days the recording is gone, but the AI can still read a text that we have. */
+function hasSomethingToRead({ has_audio, transcript }: Detail): boolean {
+  return has_audio || transcript !== "";
 }
 
 function WordsAndPoints({ feedback }: { feedback: Detail }) {
@@ -65,7 +76,11 @@ function WordsAndPoints({ feedback }: { feedback: Detail }) {
       </section>
       <section>
         <h2 className="text-2xl font-bold">What we understood</h2>
-        {feedback.points.length === 0 && <p className="mt-3">No points about the restaurant.</p>}
+        {feedback.points.length === 0 && (
+          <p className="mt-3">
+            {feedback.status === "done" ? "No points about the restaurant." : "Nothing yet."}
+          </p>
+        )}
         <ul className="mt-3 space-y-3">
           {feedback.points.map((point) => (
             <li key={point.id}>

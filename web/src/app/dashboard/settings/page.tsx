@@ -5,6 +5,7 @@ import { Managers } from "@/features/settings/Managers";
 import { MenuWords } from "@/features/settings/MenuWords";
 import { OwnPassword } from "@/features/settings/OwnPassword";
 import { Tablets } from "@/features/settings/Tablets";
+import { AiCostSection } from "@/features/usage/AiCostSection";
 
 export default function SettingsPage() {
   const me = useMe().data;
@@ -17,6 +18,7 @@ export default function SettingsPage() {
       {isOwner && <Tablets />}
       {isOwner && <Managers />}
       <MenuWords />
+      {isOwner && <AiCostSection />}
       <OwnPassword email={me.email} />
     </>
   );

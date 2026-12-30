@@ -137,6 +137,21 @@ export const ANSWER: Schemas["Answer"] & { numbers: Schemas["Numbers"] } = {
   })),
 };
 
+export const COST: Schemas["AiCost"] = {
+  rupees_today: 12.4,
+  rupees_per_day: 200,
+  from_day: "2026-12-01",
+  to_day: "2026-12-21",
+  rupees: 1310.5,
+  feedbacks: 240,
+  steps: [
+    { step: "transcription", calls: 243, failed: 3, rupees: 1200 },
+    { step: "extraction", calls: 251, failed: 0, rupees: 110.4 },
+    { step: "assistant_answer", calls: 2, failed: 0, rupees: 0.1 },
+    { step: "search_question", calls: 2, failed: 0, rupees: 0 },
+  ],
+};
+
 /** The AI gave up on this one, so it has only the customer's words. */
 export function unread(id: string): Detail {
   return { ...COFFEE, id, status: "needs_review", summary: null, points: [] };
@@ -152,6 +167,9 @@ export class FakeDashboard {
   menuWords = ["ghee", "kadhi"];
   numbers = NUMBERS;
   reports: Schemas["WeeklyReport"][] = [REPORT];
+  aiToday: Schemas["AiToday"] = { limit_reached: false, waiting: 0 };
+  cost = COST;
+  storageWorks = true;
   /** What the assistant says next: an answer, or the code of a problem. */
   answers: (Partial<Schemas["Answer"]> | string)[] = [ANSWER];
   questions: Schemas["Question"][] = [];
@@ -213,6 +231,13 @@ export class FakeDashboard {
     if (path.startsWith("/reports")) return this.aboutReports(route, path.split("/")[2]);
     if (path.endsWith("/review")) return this.review(route, path.split("/")[2]);
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
+    if (path === "/usage/today") return route.fulfill({ json: this.aiToday });
+    if (path === "/usage") {
+      if (this.role !== "owner") return refuse(route, 403, "only_owner");
+      return route.fulfill({ json: this.cost });
+    }
+    if (path.endsWith("/retry")) return this.retry(route, path.split("/")[2]);
+    if (request.method() === "DELETE") return this.delete(route, path.split("/")[2]);
     if (path.endsWith("/audio")) {
       return route.fulfill({ json: { url: "/made-up-recording" } });
     }
@@ -243,6 +268,20 @@ export class FakeDashboard {
       place: null,
     }));
     return route.fulfill({ json: { feedback_id: id, status: "queued" } });
+  }
+
+  private retry(route: Route, id: string): Promise<void> {
+    const one = this.feedback.find((feedback) => feedback.id === id);
+    if (one?.status !== "failed") return refuse(route, 409, "not_failed");
+    one.status = "queued";
+    return route.fulfill({ json: { feedback_id: id, status: "queued" } });
+  }
+
+  private delete(route: Route, id: string): Promise<void> {
+    if (this.role !== "owner") return refuse(route, 403, "only_owner");
+    if (!this.storageWorks) return refuse(route, 503, "storage_unavailable");
+    this.feedback = this.feedback.filter((feedback) => feedback.id !== id);
+    return route.fulfill({ status: 204 });
   }
 
   private aboutTablets(route: Route): Promise<void> {

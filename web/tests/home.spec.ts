@@ -90,3 +90,35 @@ test("a new restaurant without any feedback", async ({ page }) => {
   await expect(page.getByText("No feedback in the last 7 days.")).toBeVisible();
   await expect(page.getByText(/NaN|Infinity|undefined/)).toHaveCount(0);
 });
+
+test("the page says when the AI has reached its limit", async ({ page }) => {
+  await page.clock.install();
+  const api = await open(page);
+  const note = page.getByText("The AI has reached its limit for today.");
+  await expect(note).toHaveCount(0);
+  for (const [waiting, words] of [
+    [0, "New recordings are safe."],
+    [1, "1 recording is safe and waits."],
+    [3, "3 recordings are safe and wait."],
+  ] as const) {
+    api.aiToday = { limit_reached: true, waiting };
+    await page.clock.runFor(61_000);
+    await expect(note).toBeVisible();
+    await expect(page.getByText(words)).toBeVisible();
+  }
+});
+
+test("the menu of a phone stays in one row on every page", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a tablet has enough room");
+  await open(page);
+  for (const name of ["Home", "Ask", "Feedback", "Review", "Reports", "Settings"]) {
+    const link = page.getByRole("navigation").getByRole("link", { name });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+    const tops = await page
+      .getByRole("navigation")
+      .getByRole("link")
+      .evaluateAll((links) => links.map((one) => Math.round(one.getBoundingClientRect().top)));
+    expect(new Set(tops).size, `the menu on ${name}`).toBe(1);
+  }
+});
