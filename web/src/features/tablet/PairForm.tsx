@@ -32,7 +32,7 @@ export function PairForm() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-leaf p-6 text-white">
+    <main className="grid min-h-dvh place-items-center bg-primary p-6 text-primary-foreground [--ring:currentColor]">
       <form onSubmit={connect} className="w-full max-w-md">
         <h1 className="text-4xl leading-tight font-bold">Connect this tablet</h1>
         <p className="mt-3 text-lg">
@@ -53,14 +53,14 @@ export function PairForm() {
           autoCapitalize="characters"
           spellCheck={false}
           aria-describedby="problem"
-          className="mt-2 w-full rounded-md bg-white px-4 py-3 text-3xl font-semibold tracking-widest text-ink placeholder:text-steel-dark"
+          className="mt-2 w-full rounded-md bg-card px-4 py-3 text-3xl font-semibold tracking-widest text-card-foreground placeholder:text-muted-foreground"
         />
-        <p id="problem" role="alert" className="mt-3 min-h-14 text-lg">
+        <p id="problem" role="alert" className="my-3 min-h-14 text-lg">
           {problem}
         </p>
         <button
           disabled={busy}
-          className="w-full rounded-full bg-haldi py-4 text-xl font-bold text-ink disabled:opacity-60"
+          className="w-full rounded-lg bg-primary-foreground py-4 text-xl font-bold text-primary disabled:opacity-60"
         >
           {busy ? "Connecting…" : "Connect tablet"}
         </button>

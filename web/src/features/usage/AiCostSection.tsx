@@ -48,7 +48,7 @@ function Cost({ cost }: { cost: AiCost }) {
         <table className="w-full text-left">
           <caption className="pb-2 text-left font-bold">This month, for each kind of work</caption>
           <thead>
-            <tr className="border-b-2 border-ink">
+            <tr className="border-b">
               <th className="py-1 pr-4">Work</th>
               <th className="py-1 pr-4 text-right">Times</th>
               <th className="py-1 text-right">Cost</th>
@@ -56,7 +56,7 @@ function Cost({ cost }: { cost: AiCost }) {
           </thead>
           <tbody>
             {steps.map(({ step, calls, failed, rupees }) => (
-              <tr key={step} className="border-b border-steel-dark align-baseline">
+              <tr key={step} className="border-b align-baseline">
                 <th className="py-2 pr-4 font-normal">
                   {WORK[step]}
                   {failed > 0 && <span className="block text-base">{failed} did not work</span>}

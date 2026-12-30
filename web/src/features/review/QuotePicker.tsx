@@ -20,8 +20,9 @@ export function QuotePicker({ tokens, chosen, used, onTap }: Props) {
       {tokens.map((token, place) => {
         const isChosen = chosen !== null && isInside(place, chosen);
         const isUsed = used.some((range) => isInside(place, range));
-        const color = isChosen ? "bg-haldi" : isUsed ? "bg-haldi/35" : "";
-        // A normal line height makes words and spaces equally high, so the mark has no gaps.
+        const color = isChosen ? "bg-primary/45" : isUsed ? "bg-primary/20" : "";
+        // With the line height of Montserrat, words and spaces are equally high. So the mark has no
+        // gaps, also between English and Hindi words.
         if (!token.isWord) {
           return (
             <span key={place} className={color}>
@@ -35,7 +36,7 @@ export function QuotePicker({ tokens, chosen, used, onTap }: Props) {
             type="button"
             aria-pressed={isChosen}
             onClick={() => onTap(place)}
-            className={`cursor-pointer leading-[normal] ${color || "rounded-sm hover:bg-steel"}`}
+            className={`cursor-pointer leading-[1.219] ${color || "rounded-sm hover:bg-muted/50"}`}
           >
             {token.text}
           </button>

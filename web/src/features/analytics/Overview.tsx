@@ -24,7 +24,7 @@ export function Overview() {
         {PERIODS.map((period) => (
           <label
             key={period}
-            className="cursor-pointer rounded-full border-2 border-steel-dark px-4 pt-1.5 pb-0.5 has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-4 has-focus-visible:outline-offset-2 has-focus-visible:outline-haldi"
+            className="cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium shadow-sm sm:px-4 sm:text-base has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring"
           >
             <input
               type="radio"

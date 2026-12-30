@@ -72,7 +72,7 @@ function Words({ report }: { report: WeeklyReport }) {
     return <p className="mt-8 max-w-[60ch]">{WHY_NO_WORDS[report.words_status]}</p>;
   }
   return (
-    <section className="mt-8 max-w-[60ch] rounded-md bg-steel/40 p-5">
+    <section className="mt-8 max-w-[60ch] rounded-lg border bg-card p-5 text-card-foreground shadow-sm">
       <h2 className="font-bold">Summary, written by AI</h2>
       <p className="mt-1 text-xl">{report.overall}</p>
     </section>

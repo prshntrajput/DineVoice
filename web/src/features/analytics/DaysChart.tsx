@@ -18,9 +18,9 @@ type Day = { day: string; feedbacks: number; matching: number };
 type Column = Day & { without: number };
 
 const COLORS: Record<Sentiment, { key: string; column: string }> = {
-  negative: { key: "bg-beet", column: "var(--color-beet)" },
-  positive: { key: "bg-leaf", column: "var(--color-leaf)" },
-  neutral: { key: "bg-ink", column: "var(--color-ink)" },
+  negative: { key: "bg-destructive", column: "var(--destructive)" },
+  positive: { key: "bg-accent", column: "var(--accent)" },
+  neutral: { key: "bg-chart-1", column: "var(--chart-1)" },
 };
 
 const GAP = 2;
@@ -45,31 +45,31 @@ export function DaysChart({ days, name, sentiment }: Props) {
     <figure>
       <figcaption className="flex flex-wrap gap-x-6 gap-y-1">
         <Key color={colors.key} text={name} />
-        {hasOthers && <Key color="bg-steel-dark" text="All others" />}
+        {hasOthers && <Key color="bg-chart-rest" text="All others" />}
       </figcaption>
       <div className="mt-3 h-64">
         <ResponsiveContainer>
           <BarChart data={columns} maxBarSize={24} barCategoryGap="15%" margin={{ top: 8 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-steel)" />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="day"
               tickFormatter={(day: string) => showDay(day)}
               tickLine={false}
               minTickGap={24}
-              stroke="var(--color-steel-dark)"
-              tick={{ fill: "var(--color-ink)", fontSize: 14 }}
+              stroke="var(--border)"
+              tick={{ fill: "var(--muted-foreground)", fontSize: 14 }}
             />
             <YAxis
               allowDecimals={false}
               width={32}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "var(--color-ink)", fontSize: 14 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 14 }}
             />
             <Tooltip
               content={(note) => <DayNote {...note} name={name} />}
               isAnimationActive={false}
-              cursor={{ fill: "var(--color-steel)", opacity: 0.5 }}
+              cursor={{ fill: "var(--muted)", opacity: 0.3 }}
             />
             <Bar
               dataKey="matching"
@@ -81,7 +81,7 @@ export function DaysChart({ days, name, sentiment }: Props) {
             <Bar
               dataKey="without"
               stackId="day"
-              fill="var(--color-steel-dark)"
+              className="fill-chart-rest"
               shape={Upper}
               isAnimationActive={false}
             />
@@ -92,7 +92,7 @@ export function DaysChart({ days, name, sentiment }: Props) {
         <summary className="cursor-pointer underline underline-offset-4">Show as a table</summary>
         <table className="mt-3 tabular-nums">
           <thead>
-            <tr className="border-b-2 border-ink text-left">
+            <tr className="border-b text-left">
               <th className="py-1 pr-8">Day</th>
               <th className="py-1 pr-8">Feedback</th>
               <th className="py-1">{name}</th>
@@ -100,7 +100,7 @@ export function DaysChart({ days, name, sentiment }: Props) {
           </thead>
           <tbody>
             {days.toReversed().map(({ day, feedbacks, matching }) => (
-              <tr key={day} className="border-b border-steel">
+              <tr key={day} className="border-b">
                 <td className="py-1 pr-8">{showDay(day)}</td>
                 <td className="py-1 pr-8">{feedbacks}</td>
                 <td className="py-1">{matching}</td>
@@ -146,7 +146,7 @@ function DayNote({ active, payload, name }: TooltipContentProps & { name: string
   if (!active || !payload?.length) return null;
   const { day, feedbacks, matching } = payload[0].payload as Column;
   return (
-    <div className="rounded-md border-2 border-ink bg-white px-3 py-2">
+    <div className="rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md">
       <p className="font-semibold">{showDay(day, "long")}</p>
       <p>
         {feedbacks === 0 ? "No feedback" : `${name}: ${matching} of ${feedbacks}`}

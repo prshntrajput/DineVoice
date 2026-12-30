@@ -105,7 +105,7 @@ function PointButton({ point, chosen, onChoose }: PointButtonProps) {
       type="button"
       aria-pressed={chosen}
       onClick={onChoose}
-      className="block w-full rounded-md border-2 border-steel-dark p-4 text-left aria-pressed:border-ink aria-pressed:bg-haldi/25"
+      className="block w-full rounded-lg border bg-card p-4 text-left text-card-foreground shadow-sm hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10"
     >
       <PointTag sentiment={point.sentiment} text={point.aspect} />
       <span className="mt-2 block font-semibold">{point.observation}</span>
@@ -123,7 +123,7 @@ type TranscriptProps = {
   onChoose: (pointId: string) => void;
 };
 
-/** The customer's words, with the proof of every point marked like with a yellow pen. */
+/** The customer's words, with the proof of every point marked like with a text marker. */
 function Transcript({ feedback, chosen, onChoose }: TranscriptProps) {
   const chosenMark = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -142,7 +142,7 @@ function Transcript({ feedback, chosen, onChoose }: TranscriptProps) {
             ref={isChosen ? chosenMark : undefined}
             data-chosen={isChosen}
             onClick={() => onChoose(pointIds[0])}
-            className="cursor-pointer rounded-sm bg-haldi/35 box-decoration-clone text-ink data-[chosen=true]:bg-haldi"
+            className="cursor-pointer rounded-sm bg-primary/20 box-decoration-clone text-foreground data-[chosen=true]:bg-primary/45"
           >
             {text}
           </mark>

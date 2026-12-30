@@ -25,7 +25,7 @@ export function DeleteFeedback({ id }: { id: string }) {
 
   if (!isOwner) return null;
   return (
-    <div className="mt-14 max-w-[60ch] border-t border-steel-dark pt-5">
+    <div className="mt-14 max-w-[60ch] border-t pt-5">
       {asking ? (
         <AskTwice
           warning="The recording, the text and all points of this customer will be gone. Nobody can bring them back."

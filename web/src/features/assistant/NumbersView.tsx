@@ -29,7 +29,7 @@ export function NumbersView({ numbers }: { numbers: Numbers }) {
         <p className="text-3xl leading-tight font-bold">
           <Link
             href={linkToProof(now, wanted)}
-            className="underline decoration-steel-dark decoration-4 underline-offset-8"
+            className="underline decoration-primary decoration-4 underline-offset-8"
           >
             {isEverybody ? now.matching : `${now.matching} of ${now.feedbacks}`}
           </Link>{" "}

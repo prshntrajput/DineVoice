@@ -14,7 +14,7 @@ export function Both({ words, className = "" }: { words: Words; className?: stri
 
 export function Headline({ words }: { words: Words }) {
   return (
-    <h1 className="text-[clamp(1.9rem,5.2vmax,4rem)] leading-[1.12] font-bold text-balance [font-stretch:92%]">
+    <h1 className="text-[clamp(1.9rem,5.2vmax,4rem)] leading-[1.12] font-bold text-balance">
       <Both words={words} className="space-y-[0.15em]" />
     </h1>
   );
@@ -30,7 +30,7 @@ export function BigButton({ words, onTap, main = false, busy = false }: BigButto
       type="button"
       onClick={onTap}
       disabled={busy}
-      className={`min-w-40 touch-manipulation disabled:opacity-60 rounded-full px-8 py-3 text-xl leading-snug font-bold ${look}`}
+      className={`min-w-36 touch-manipulation disabled:opacity-60 rounded-lg px-4 py-3 text-lg sm:min-w-40 sm:px-8 sm:text-xl leading-snug font-bold ${look}`}
     >
       <Both words={words} />
     </button>

@@ -43,7 +43,7 @@ export function PointForm({ quote, text, onChange, onReady, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-md border-2 border-ink bg-haldi/25 p-4">
+    <form onSubmit={submit} className="space-y-4 rounded-lg border border-primary/40 bg-primary/10 p-4">
       <p>“{quote}”</p>
       <fieldset>
         <legend className="mb-1 font-semibold">How did the customer feel about it?</legend>
@@ -57,7 +57,7 @@ export function PointForm({ quote, text, onChange, onReady, onCancel }: Props) {
                 value={value}
                 checked={text.sentiment === value}
                 onChange={() => onChange({ ...text, sentiment: value as Sentiment })}
-                className="size-5 accent-leaf"
+                className="size-5 accent-primary"
               />
               {name}
             </label>

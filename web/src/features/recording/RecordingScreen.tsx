@@ -21,15 +21,19 @@ type Step =
   | { name: "done" }
   | { name: "problem"; kind: ProblemKind };
 
-const GREEN = "bg-leaf text-white [--main:var(--color-haldi)] [--on-main:var(--color-ink)]";
-const YELLOW = "bg-haldi text-ink [--main:var(--color-ink)] [--on-main:white]";
+// The whole screen changes its colour, so the staff can see from far away what a tablet is doing.
+const CALM =
+  "bg-primary text-primary-foreground [--main:var(--primary-foreground)] [--on-main:var(--primary)] [--ring:currentColor]";
+const LISTENING = "bg-destructive text-destructive-foreground [--ring:currentColor]";
+const CHECKING =
+  "bg-secondary text-secondary-foreground [--main:var(--primary)] [--on-main:var(--primary-foreground)] [--ring:currentColor]";
 const COLORS: Record<Step["name"], string> = {
-  start: GREEN,
-  notice: GREEN,
-  recording: "bg-beet text-white",
-  check: YELLOW,
-  done: GREEN,
-  problem: GREEN,
+  start: CALM,
+  notice: CALM,
+  recording: LISTENING,
+  check: CHECKING,
+  done: CALM,
+  problem: CALM,
 };
 
 /** Finds out who this tablet is, then shows the steps for the customer. */
@@ -52,7 +56,7 @@ export function RecordingScreen() {
     void load();
   }, [load]);
 
-  if (tablet === "loading") return <main className="min-h-dvh bg-leaf" aria-busy="true" />;
+  if (tablet === "loading") return <main className="min-h-dvh bg-primary" aria-busy="true" />;
   if (typeof tablet === "string") return <ForStaff problem={tablet} onRetry={load} />;
   return <CustomerSteps tablet={tablet} onNextCustomer={load} />;
 }
@@ -116,9 +120,9 @@ function CustomerSteps({ tablet, onNextCustomer }: { tablet: Tablet; onNextCusto
 
   return (
     <main
-      className={`flex min-h-dvh flex-col p-[clamp(1.25rem,4vmin,3rem)] transition-colors duration-300 select-none motion-reduce:transition-none ${COLORS[step.name]}`}
+      className={`flex min-h-dvh flex-col gap-4 p-[clamp(1.25rem,4vmin,3rem)] transition-colors duration-300 select-none motion-reduce:transition-none ${COLORS[step.name]}`}
     >
-      <p className="text-xl font-semibold">{tablet.restaurant}</p>
+      <p className="text-xl font-bold">{tablet.restaurant}</p>
       <div className="grid flex-1 items-center gap-8 landscape:grid-cols-[1fr_auto] landscape:gap-12">
         {step.name === "start" && <Start onTap={() => setStep({ name: "notice" })} />}
         {step.name === "notice" && (
@@ -215,9 +219,10 @@ type StaffProblem = keyof typeof STAFF_PROBLEMS;
 
 function ForStaff({ problem, onRetry }: { problem: StaffProblem; onRetry: () => void }) {
   const { title, help } = STAFF_PROBLEMS[problem];
-  const look = "mt-8 block w-full rounded-full bg-haldi py-4 text-center text-xl font-bold text-ink";
+  const look =
+    "mt-8 block w-full rounded-lg bg-primary-foreground py-4 text-center text-xl font-bold text-primary";
   return (
-    <main className="grid min-h-dvh place-items-center bg-leaf p-6 text-white">
+    <main className="grid min-h-dvh place-items-center bg-primary p-6 text-primary-foreground [--ring:currentColor]">
       <div className="w-full max-w-md">
         <h1 className="text-4xl leading-tight font-bold">{title}</h1>
         <p className="mt-3 text-lg">{help}</p>

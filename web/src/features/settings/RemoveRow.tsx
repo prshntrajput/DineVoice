@@ -23,7 +23,7 @@ export function RemoveRow({ name, warning, remove, list, children }: Props) {
   });
 
   return (
-    <li className="space-y-3 border-b border-steel-dark py-3">
+    <li className="space-y-3 border-b py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>{children}</div>
         {!asking && (

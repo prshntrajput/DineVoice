@@ -73,7 +73,7 @@ function Frame({ children }: { children: ReactNode }) {
   if (!me.data) {
     const waiting = me.isPending || isStatus(me.error, 401);
     return (
-      <main className="grid min-h-dvh place-items-center bg-white p-6 text-ink" aria-busy={waiting}>
+      <main className="grid min-h-dvh place-items-center p-6" aria-busy={waiting}>
         {!waiting && (
           <div className="space-y-4 text-center">
             <p className="text-xl">{problemText(me.error)}</p>
@@ -84,25 +84,25 @@ function Frame({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div className="min-h-dvh bg-white text-lg text-ink">
-      <header className="bg-leaf text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
+    <div className="min-h-dvh text-lg">
+      <header className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3">
           <p className="text-xl font-bold">{me.data.restaurant}</p>
-          {/* On a phone, the pages get a row of their own. */}
-          <nav className="order-last flex w-full flex-wrap gap-x-3 text-base sm:order-none sm:w-auto sm:gap-x-6 sm:text-lg">
+          {/* On a phone, the pages get a row of their own. On a very small one it can be moved. */}
+          <nav className="order-last -m-1.5 flex w-[calc(100%+0.75rem)] justify-between overflow-x-auto p-1.5 text-[0.8125rem] whitespace-nowrap sm:order-none sm:w-auto sm:gap-x-1 sm:text-base">
             {PAGES.map(({ href, name }) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={isOpen(href, path) ? "page" : undefined}
-                className="border-b-4 border-transparent py-1 aria-[current=page]:border-haldi aria-[current=page]:font-bold"
+                className="rounded-md px-1 py-1.5 font-medium hover:bg-muted/40 aria-[current=page]:bg-sidebar-primary aria-[current=page]:text-sidebar-primary-foreground sm:px-3"
               >
                 {name}
                 {name === "Review" && waiting !== "0" && ` (${waiting})`}
               </Link>
             ))}
           </nav>
-          <button onClick={leave} className="ml-auto underline underline-offset-4">
+          <button onClick={leave} className="ml-auto text-base underline underline-offset-4">
             Log out
           </button>
         </div>

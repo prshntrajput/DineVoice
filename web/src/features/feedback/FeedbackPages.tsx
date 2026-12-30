@@ -53,7 +53,7 @@ function Days({ items }: { items: FeedbackInList[] }) {
   }
   return [...days].map(([name, ofThisDay]) => (
     <section key={name} className="mb-8">
-      <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{name}</h2>
+      <h2 className="border-b pb-2 text-xl font-bold">{name}</h2>
       <ul>
         {ofThisDay.map((item) => (
           <Item key={item.id} item={item} />
@@ -66,10 +66,10 @@ function Days({ items }: { items: FeedbackInList[] }) {
 function Item({ item }: { item: FeedbackInList }) {
   const { time } = useTimes();
   return (
-    <li className="border-b border-steel-dark">
+    <li className="border-b">
       <Link
         href={`/dashboard/feedback/${item.id}`}
-        className="grid gap-x-6 gap-y-2 py-4 hover:bg-steel/40 sm:grid-cols-[8rem_1fr]"
+        className="grid gap-x-6 gap-y-2 py-4 hover:bg-muted/30 sm:grid-cols-[8rem_1fr]"
       >
         <span>
           <span className="block font-semibold tabular-nums">{time(item.created_at)}</span>

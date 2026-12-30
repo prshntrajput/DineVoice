@@ -79,7 +79,7 @@ export function Tablets() {
 
 function NextStep({ code, tablet }: { code: PairCode; tablet: Tablet }) {
   return (
-    <div role="status" className="rounded-md bg-haldi/25 p-5">
+    <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-5">
       {tablet.status === "paired" && <p className="font-semibold">{tablet.name} is connected.</p>}
       {tablet.status === "code_expired" && <p>The code for {tablet.name} is too old now.</p>}
       {tablet.status === "waiting" && (

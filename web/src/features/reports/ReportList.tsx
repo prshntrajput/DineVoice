@@ -20,10 +20,10 @@ export function ReportList() {
       )}
       <ul className="mt-8 max-w-2xl">
         {reports.data?.map((report) => (
-          <li key={report.id} className="border-t-2 border-steel last:border-b-2">
+          <li key={report.id} className="border-t last:border-b">
             <Link
               href={`/dashboard/reports/${report.id}`}
-              className="flex flex-wrap items-baseline justify-between gap-x-6 px-2 py-4 hover:bg-steel/40"
+              className="flex flex-wrap items-baseline justify-between gap-x-6 px-2 py-4 hover:bg-muted/30"
             >
               <span className="text-xl font-bold">{showWeek(report)}</span>
               <span>{inShort(report)}</span>

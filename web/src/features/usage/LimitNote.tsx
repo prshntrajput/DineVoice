@@ -7,7 +7,7 @@ export function LimitNote() {
   const today = useAiToday().data;
   if (!today?.limit_reached) return null;
   return (
-    <p role="status" className="mb-8 max-w-[70ch] rounded-md bg-haldi/25 p-5">
+    <p role="status" className="mb-8 max-w-[70ch] rounded-lg border border-primary/40 bg-primary/10 p-5">
       <strong>The AI has reached its limit for today.</strong> {whatWaits(today.waiting)}
     </p>
   );

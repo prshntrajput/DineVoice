@@ -72,7 +72,7 @@ export function ReviewFeedback({ feedback }: { feedback: FeedbackDetail }) {
         <h2 className="text-2xl font-bold">What it means</h2>
         <ul className="space-y-3">
           {ready.map(({ range, point }, place) => (
-            <li key={place} className="rounded-md border-2 border-steel-dark p-4">
+            <li key={place} className="rounded-lg border bg-card p-4 text-card-foreground shadow-sm">
               <PointTag sentiment={point.sentiment} text={point.aspect} />
               <p className="mt-2 font-semibold">{point.observation}</p>
               <p className="mt-1">“{point.evidence}”</p>

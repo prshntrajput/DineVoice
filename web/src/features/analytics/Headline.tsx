@@ -22,7 +22,7 @@ export function Headline({ summary, days }: Props) {
           <h2 className="text-4xl sm:text-5xl leading-tight font-bold">
             <Link
               href={linkToProof(now, { sentiment: "negative" })}
-              className="underline decoration-beet decoration-4 underline-offset-8"
+              className="underline decoration-destructive decoration-4 underline-offset-8"
             >
               {now.with_complaint} of {now.feedbacks}
             </Link>{" "}
@@ -32,7 +32,7 @@ export function Headline({ summary, days }: Props) {
           <p className="mt-1 text-xl">
             <Link
               href={linkToProof(now, { sentiment: "positive" })}
-              className="underline decoration-leaf decoration-2 underline-offset-4"
+              className="underline decoration-accent decoration-2 underline-offset-4"
             >
               {now.with_praise} of {now.feedbacks}
             </Link>{" "}

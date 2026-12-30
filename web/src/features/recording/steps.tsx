@@ -47,16 +47,16 @@ export function Notice({ restaurant, opening, onAgree, onRefuse }: NoticeProps) 
     },
   ];
   return (
-    <div className="max-w-[46rem] space-y-8 landscape:col-span-2">
+    <div className="max-w-[46rem] space-y-6 sm:space-y-8 landscape:col-span-2">
       <Headline words={{ hi: "बोलने से पहले", en: "Before you speak" }} />
-      <ul className="space-y-5 text-xl leading-snug">
+      <ul className="space-y-4 text-base leading-snug sm:space-y-5 sm:text-xl">
         {rules.map((rule) => (
           <li key={rule.en}>
             <Both words={rule} className="space-y-1" />
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-3 sm:gap-4">
         <BigButton words={opening ? wait : agree} onTap={onAgree} busy={opening} main />
         <BigButton words={{ hi: "रहने दें", en: "No, thanks" }} onTap={onRefuse} />
       </div>

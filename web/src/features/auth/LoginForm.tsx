@@ -28,9 +28,9 @@ export function LoginForm() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-white p-6 text-ink">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-5">
-        <h1 className="text-4xl leading-tight font-bold">Log in to DineVoice</h1>
+    <main className="grid min-h-dvh place-items-center p-6">
+      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-xl border bg-card p-6 text-card-foreground shadow-md sm:p-8">
+        <h1 className="text-3xl leading-tight font-bold">Log in to DineVoice</h1>
         <Field
           label="Email"
           type="email"

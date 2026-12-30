@@ -54,7 +54,7 @@ export function MenuWords() {
             value={text}
             onChange={(event) => setDraft(event.target.value)}
             aria-describedby={`${id}-count`}
-            className="w-full rounded-md border-2 border-steel-dark px-3 py-2 focus:border-ink"
+            className="w-full rounded-md border border-input bg-card px-3 py-2 focus:border-ring"
           />
           <p id={`${id}-count`} className="mt-1 text-sm">
             {words.length} of {MOST_WORDS}

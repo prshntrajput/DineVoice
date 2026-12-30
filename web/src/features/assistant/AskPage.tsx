@@ -69,7 +69,7 @@ function Examples({ onChoose }: { onChoose: (question: string) => void }) {
           <li key={question}>
             <button
               onClick={() => onChoose(question)}
-              className="-mx-2 rounded-md px-2 py-2 text-left text-xl underline underline-offset-4 hover:bg-steel/40"
+              className="-mx-2 rounded-md px-2 py-2 text-left text-xl underline underline-offset-4 hover:bg-muted/30"
             >
               {question}
             </button>
@@ -85,7 +85,7 @@ type TurnProps = { question: string; children: ReactNode; ref: (item: HTMLElemen
 function Turn({ question, children, ref }: TurnProps) {
   return (
     <li ref={ref} className="scroll-mt-4">
-      <h2 className="rounded-md bg-steel/50 px-4 pt-3 pb-2 text-xl font-bold break-words">
+      <h2 className="rounded-lg bg-secondary px-4 py-3 text-secondary-foreground text-xl font-bold break-words">
         {question}
       </h2>
       <div className="mt-5 sm:px-4">{children}</div>
@@ -107,7 +107,7 @@ function QuestionForm({ isBusy, onAsk }: { isBusy: boolean; onAsk: (question: st
   return (
     <form
       onSubmit={send}
-      className="sticky bottom-0 mt-10 flex items-end gap-3 border-t-2 border-steel bg-white py-4"
+      className="sticky bottom-0 mt-10 flex items-end gap-3 border-t bg-background py-4"
     >
       <div className="grow">
         <Field

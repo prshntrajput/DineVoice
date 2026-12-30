@@ -15,7 +15,7 @@ type FieldProps = {
   hint?: string;
 };
 
-const BOX = "h-12 w-full rounded-md border-2 border-steel-dark bg-white px-3 py-2 focus:border-ink";
+const BOX = "h-12 w-full rounded-md border border-input bg-card px-3 py-2 focus:border-ring";
 
 export function Field({ label, onChange, hint, required = true, ...input }: FieldProps) {
   const id = useId();
@@ -82,9 +82,9 @@ type ButtonProps = {
 };
 
 const BUTTON_COLORS = {
-  main: "bg-leaf text-white",
-  quiet: "border-2 border-ink",
-  danger: "bg-beet text-white",
+  main: "bg-primary text-primary-foreground hover:bg-primary/90",
+  quiet: "border border-input bg-card hover:bg-muted/40",
+  danger: "border border-destructive bg-card text-destructive-text hover:bg-destructive/10",
 };
 
 /** Without onClick, it sends the form around it. */
@@ -95,7 +95,7 @@ export function Button({ children, onClick, busy, autoFocus, look = "main" }: Bu
       type={onClick ? "button" : "submit"}
       onClick={onClick}
       disabled={busy}
-      className={`rounded-full px-6 pt-2.5 pb-1.5 font-bold disabled:opacity-60 ${BUTTON_COLORS[look]}`}
+      className={`rounded-md px-5 py-2.5 text-base font-semibold shadow-sm disabled:opacity-60 ${BUTTON_COLORS[look]}`}
     >
       {children}
     </button>
@@ -105,7 +105,7 @@ export function Button({ children, onClick, busy, autoFocus, look = "main" }: Bu
 /** Always there, so a screen reader notices when the text appears. */
 export function ProblemNote({ text }: { text: string }) {
   return (
-    <p role="alert" className="font-semibold text-beet empty:hidden">
+    <p role="alert" className="font-semibold text-destructive-text empty:hidden">
       {text}
     </p>
   );

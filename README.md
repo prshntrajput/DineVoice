@@ -63,7 +63,7 @@ The first page says how it is going: "6 of 20 customers had a complaint. That is
 - A click on a number opens exactly the feedbacks behind it.
 - Red and green are never in one chart, because many people can't tell them apart.
 
-The owner opens one feedback and sees what the customer said next to what the AI understood. Every point is marked in the customer's own words, like with a yellow pen, and one click plays the recording. So nobody has to trust the AI blindly.
+The owner opens one feedback and sees what the customer said next to what the AI understood. Every point is marked in the customer's own words, like with a text marker, and one click plays the recording. So nobody has to trust the AI blindly.
 
 - The API says where each quote starts and ends. The browser never searches for it, so a changed upper-case letter or an emoji can't mark the wrong words.
 - Filters are kept in the address. The owner can save a link like "bad feedback about waiting time".
