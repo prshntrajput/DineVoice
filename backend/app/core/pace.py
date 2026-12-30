@@ -6,8 +6,6 @@ most of their calls.
 
 import asyncio
 import logging
-import random
-import time
 from typing import Protocol
 
 from app.core.errors import OwnLimitReached, TemporaryProviderError
@@ -44,19 +42,23 @@ class SharedPace:
         self._service = service
         self._limit = f"{per_minute}/minute"
         self._longest_wait = longest_wait
+        # Like the line at a counter. Only the first one asks Redis, the others stand behind it.
+        # When everybody asked at random moments, some were overtaken for more than a minute.
+        self._front_of_the_line = asyncio.Lock()
 
     async def wait_turn(self, calls: int = 1) -> None:
-        give_up_at = time.monotonic() + self._longest_wait
-        while not await self._is_free(calls):
-            if time.monotonic() >= give_up_at:
-                raise OwnLimitReached("ai_busy", retry_after=LONGEST_WAIT)
-            # Not all at the same moment, or they would all ask Redis together again and again.
-            await asyncio.sleep(random.uniform(0.5, 1.5) * LOOK_AGAIN)  # noqa: S311
+        try:
+            async with asyncio.timeout(self._longest_wait), self._front_of_the_line:
+                # Redis cannot tell us when a place is free, so we look again and again.
+                while not await self._is_free(calls):  # noqa: ASYNC110
+                    await asyncio.sleep(LOOK_AGAIN)
+        except TimeoutError as error:
+            raise OwnLimitReached("ai_busy", retry_after=LONGEST_WAIT) from error
 
     async def _is_free(self, calls: int) -> bool:
         try:
             return await self._limiter.try_to_take(self._limit, calls, "outgoing", self._service)
         except TemporaryProviderError:
             # The service has its own limit too, so without Redis we simply try.
-            logger.warning("Redis is down, so nobody counts our calls to %s", self._service)
+            logger.warning("nobody_counts_our_calls", extra={"service": self._service})
             return True

@@ -35,7 +35,7 @@ This project is in progress.
 - [x] Weekly report
 - [x] Search by meaning, by words, and with filters
 - [x] Assistant that answers the owner's questions from real feedback
-- [ ] Limits, alerts and a load test
+- [x] Limits, alerts and a load test
 - [ ] Running on a real server
 
 ## The recording screen
@@ -273,6 +273,21 @@ What happens when something is down:
 | Redis | Notice nothing | Can't log in. Who is logged in already sees everything |
 | The worker | Notice nothing | New feedback comes when it runs again |
 | Postgres or the storage | The tablet keeps the recording and sends it later | The dashboard shows an error |
+
+## How much it can take
+
+200 recordings in one minute from 25 tablets, on my laptop. The AI services are fakes that answer as slowly as the real ones, so the test is free.
+
+| | |
+|---|---|
+| The customer sees "Thank you" | half in 0.03 s, 95% in 0.07 s |
+| The feedback is ready for the owner | half in 6 s, 95% in 47 s |
+| All 200 are read | 39 s after the last upload |
+| Lost | 0 |
+
+- **The narrowest place is Sarvam's limit,** 150 recordings a minute for one account. A bigger server would not help.
+- **With a crash:** the test kills the worker in the middle. The new one picks up what was left. Nothing is lost, and no LLM call is paid twice.
+- **What the test found:** waiting recordings overtook each other, and one of them needed 142 seconds. Now they stand in a line, and the slowest one needs 49.
 
 ## Login
 

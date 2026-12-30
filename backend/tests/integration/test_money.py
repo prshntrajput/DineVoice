@@ -20,6 +20,7 @@ from app.core.errors import OwnLimitReached, TemporaryProviderError
 from app.core.pace import SharedPace
 from app.core.rate_limit import RateLimiter
 from app.main import app
+from app.modules.pipeline.claims import MAX_ATTEMPTS
 from app.modules.pipeline.sweeper import Sweeper
 from app.modules.usage.budget import DailyBudget
 from app.modules.usage.meter import AiCall, Step, UsageTable
@@ -84,6 +85,27 @@ async def test_a_worker_waits_for_its_turn(
     assert next(free, "all used") == "all used"
 
 
+async def test_who_waits_longest_is_next(
+    limiter: RateLimiter, monkeypatch: pytest.MonkeyPatch, waits: list[float]
+) -> None:
+    free = iter([False, True, False, False, True, True])
+
+    async def try_to_take(*_: object) -> bool:
+        return next(free)
+
+    monkeypatch.setattr(limiter, "try_to_take", try_to_take)
+    pace = SharedPace(limiter, "llm", 10)
+    served = []
+
+    async def wait_in_line(name: str) -> None:
+        await pace.wait_turn()
+        served.append(name)
+
+    await asyncio.gather(*(wait_in_line(name) for name in ("first", "second", "third")))
+    assert served == ["first", "second", "third"]
+    assert len(waits) == 3  # one look for each "not yet", and not one for each person in the line
+
+
 async def test_without_redis_we_simply_try() -> None:
     limiter = RateLimiter(RedisDsn("redis://localhost:1/0"))
     started = time.monotonic()
@@ -93,11 +115,13 @@ async def test_without_redis_we_simply_try() -> None:
 
 async def test_waiting_for_our_own_limit_is_not_a_failed_attempt(kitchen: Kitchen) -> None:
     kitchen.stt.error = OwnLimitReached("ai_busy", retry_after=60)
-    for _ in range(7):  # more often than the 5 attempts that a feedback has
+    ready_at = (await kitchen.feedback()).ready_at
+    for _ in range(MAX_ATTEMPTS + 2):
         await kitchen.change(next_attempt_at="now()")
         await kitchen.process()
     waits = await kitchen.feedback()
     assert (waits.status, waits.error_code, waits.attempts) == ("queued", "ai_busy", 0)
+    assert waits.ready_at == ready_at  # it is late because of us, so the monitor counts it
 
     kitchen.stt.error = None
     await kitchen.change(next_attempt_at="now()")
@@ -131,6 +155,7 @@ async def test_at_the_limit_new_feedback_waits_until_tomorrow(
     waits = await kitchen.feedback()
     assert (waits.status, waits.error_code, waits.attempts) == ("queued", "daily_limit", 0)
     assert (kitchen.stt.menus, kitchen.llm.calls) == ([], 0)  # nothing was paid
+    assert waits.ready_at == waits.next_attempt_at  # this is a plan, and not late
     hours = (waits.next_attempt_at - datetime.now(UTC)) / timedelta(hours=1)
     assert 0 < hours <= 24
 
