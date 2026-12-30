@@ -6,12 +6,18 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import Database
-from app.core.errors import BadAudio, PermanentProviderError, TemporaryProviderError
+from app.core.errors import (
+    BadAudio,
+    OwnLimitReached,
+    PermanentProviderError,
+    TemporaryProviderError,
+)
 from app.modules.pipeline import claims
 from app.modules.pipeline.claims import Claim, LostLock
 from app.modules.pipeline.graph import MAX_STEPS, build_graph
 from app.modules.pipeline.nodes import PipelineNodes
 from app.modules.search.index import SearchIndex
+from app.modules.usage.budget import DailyBudget
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
 
 logger = logging.getLogger(__name__)
@@ -28,12 +34,13 @@ class FeedbackPipeline:
         stt: SpeechToText,
         llm: StructuredLlm,
         search_index: SearchIndex,
+        budget: DailyBudget,
         settings: Settings,
         job_seconds: float = JOB_SECONDS,
     ) -> None:
         self._database = database
         self._graph = build_graph(
-            PipelineNodes(database, storage, stt, llm, search_index, settings)
+            PipelineNodes(database, storage, stt, llm, search_index, budget, settings)
         )
         self._job_seconds = job_seconds
 
@@ -60,6 +67,10 @@ class FeedbackPipeline:
             async with self._database.for_restaurant(job.restaurant_id) as session:
                 await claims.finish(session, job, "failed", error_code=error.code)
             return f"failed code={error.code}"
+        except OwnLimitReached as error:
+            async with self._database.for_restaurant(job.restaurant_id) as session:
+                await claims.wait_for_limit(session, job, error.code, error.retry_after or 0)
+            return f"waits code={error.code}"
         except TemporaryProviderError as error:
             return await self._try_later(job, error.code, error.retry_after)
         except TimeoutError:

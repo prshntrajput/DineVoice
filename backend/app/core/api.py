@@ -1,6 +1,7 @@
 """What all routes share: a number for each request, and one shape for all errors."""
 
 import logging
+import math
 import re
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
@@ -11,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.errors import (
     AppError,
@@ -22,11 +24,16 @@ from app.core.errors import (
     NotFound,
     NotLoggedIn,
     NotPaired,
+    OwnLimitReached,
     TemporaryProviderError,
     TooManyRequests,
 )
 
 logger = logging.getLogger(__name__)
+
+# The biggest honest one is a corrected feedback with all its quotes, and it is far smaller.
+MAX_JSON_BYTES = 100_000
+UPLOAD_PATH = "/api/v1/feedback"
 
 # Only here an error gets an HTTP number. The services don't know about HTTP.
 ANSWERS: dict[type[AppError], tuple[int, str]] = {
@@ -39,6 +46,8 @@ ANSWERS: dict[type[AppError], tuple[int, str]] = {
     NotAudio: (415, "This is not an audio file we can use."),
     BadInput: (422, "The request is not complete or has a wrong value."),
     TooManyRequests: (429, "Please wait a little."),
+    # Must be above its parent class, because the first one that fits is used.
+    OwnLimitReached: (429, "The AI has done enough for now."),
     TemporaryProviderError: (503, "Please try again in a moment."),
 }
 
@@ -74,12 +83,40 @@ async def add_request_id(
     return response
 
 
+class SmallRequests:
+    """Stops a request that is too big while it still arrives, also without a login.
+
+    The upload is not checked here. It has its own limit, and reads nothing before it knows the
+    tablet.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: int, not_for: str) -> None:
+        self._app = app
+        self._max_bytes = max_bytes
+        self._not_for = not_for
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"].rstrip("/") == self._not_for:
+            return await self._app(scope, receive, send)
+        received = 0
+
+        async def count_and_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self._max_bytes:
+                raise HTTPException(413)
+            return message
+
+        await self._app(scope, count_and_receive, send)
+
+
 async def on_app_error(request: Request, error: Exception) -> JSONResponse:
     for error_class, (status, message) in ANSWERS.items():
         if isinstance(error, error_class):
             answer = error_answer(request, status, error.code, message)
-            if isinstance(error, TooManyRequests):
-                answer.headers["Retry-After"] = str(error.retry_after)
+            if isinstance(error, TooManyRequests | OwnLimitReached) and error.retry_after:
+                answer.headers["Retry-After"] = str(math.ceil(error.retry_after))
             return answer
     raise error  # nobody planned for this one, so it is a 500
 
@@ -101,6 +138,7 @@ async def on_unknown_error(request: Request, error: Exception) -> JSONResponse:
 
 
 def set_up_api(app: FastAPI) -> None:
+    app.add_middleware(SmallRequests, max_bytes=MAX_JSON_BYTES, not_for=UPLOAD_PATH)
     app.middleware("http")(add_request_id)
     app.add_exception_handler(AppError, on_app_error)
     app.add_exception_handler(HTTPException, on_http_error)

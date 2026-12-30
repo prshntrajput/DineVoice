@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy import insert
@@ -18,10 +18,21 @@ from app.core.db import Database
 from app.modules.usage.models import AiUsage
 from app.modules.usage.prices import find_price
 
+# Each kind of work that costs money. The page with the costs needs a name for each one.
+Step = Literal[
+    "transcription",
+    "extraction",
+    "embedding",
+    "search_question",
+    "weekly_report",
+    "assistant_plan",
+    "assistant_answer",
+]
+
 
 @dataclass
 class AiCall:
-    step: str
+    step: Step
     provider: str
     model: str
     prompt_version: str | None = None
@@ -94,7 +105,7 @@ class UsageMeter:
 
     @asynccontextmanager
     async def measure(
-        self, step: str, provider: str, model: str, prompt_version: str | None = None
+        self, step: Step, provider: str, model: str, prompt_version: str | None = None
     ) -> AsyncIterator[AiCall]:
         """Use it around one AI call. Failed calls are saved too, with ok = False."""
         price = find_price(model)  # an unknown price must fail before we pay, not after

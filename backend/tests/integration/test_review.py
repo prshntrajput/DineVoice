@@ -1,6 +1,7 @@
 """A manager corrects what the AI could not read. Real app, Postgres and Redis."""
 
 import asyncio
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from app.core.queue import QUEUE_NAME
 from app.modules.devices.cli import add_tablet
 from app.modules.pipeline.service import FeedbackPipeline
 from app.modules.search.index import SearchIndex
+from app.modules.usage.budget import DailyBudget
 from app.providers.s3_storage import S3Storage
 from app.tables import Feedback, ObservationRow
 from tests.fake_embedder import FakeEmbedder
@@ -103,7 +105,13 @@ async def test_a_manager_corrects_and_the_job_finishes_without_the_ai(
     stt, llm = FakeStt(), FakeLlm()
     storage = S3Storage(bucket, "unused")
     pipeline = FeedbackPipeline(
-        database, storage, stt, llm, SearchIndex(database, FakeEmbedder()), Settings()
+        database,
+        storage,
+        stt,
+        llm,
+        SearchIndex(database, FakeEmbedder()),
+        DailyBudget(database, Decimal(200)),
+        Settings(),
     )
     await pipeline.process(feedback.restaurant_id, feedback_id)
 

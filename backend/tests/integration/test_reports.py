@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from app.core.queue import MAKE_REPORT
 from app.modules.reports.schemas import WeeklyWords
 from app.modules.reports.service import ReportMaker, ask_for_reports
 from app.modules.reports.writer import ReportWriter
+from app.modules.usage.budget import DailyBudget
 from app.providers.interfaces import LlmAnswer
 from tests.integration.conftest import RestaurantForTest, error_code, from_ip, log_in
 from tests.integration.test_dashboard import COFFEE, SERVICE, WORDS, add
@@ -68,7 +70,10 @@ async def add_a_normal_week(owner: AsyncEngine) -> list[str]:
 async def make(
     database: Database, owner: AsyncEngine, llm: FakeLlm, now: datetime = MONDAY
 ) -> None:
-    await ReportMaker(database, ReportWriter(llm, "report_v1")).make(await my_cafe(owner), now)
+    maker = ReportMaker(
+        database, ReportWriter(llm, "report_v1"), DailyBudget(database, Decimal(200))
+    )
+    await maker.make(await my_cafe(owner), now)
 
 
 async def only_report(client: httpx.AsyncClient) -> dict[str, Any]:

@@ -18,6 +18,7 @@ from app.modules.pipeline.state import PipelineState
 from app.modules.restaurants.service import get_settings_of
 from app.modules.search.index import SearchIndex
 from app.modules.transcription.service import TranscriptionService
+from app.modules.usage.budget import DailyBudget
 from app.modules.usage.meter import UsageMeter, UsageTable
 from app.providers.interfaces import FileStorage, SpeechToText, StructuredLlm
 
@@ -30,6 +31,7 @@ class PipelineNodes:
         stt: SpeechToText,
         llm: StructuredLlm,
         search_index: SearchIndex,
+        budget: DailyBudget,
         settings: Settings,
     ) -> None:
         self._database = database
@@ -37,18 +39,24 @@ class PipelineNodes:
         self._stt = stt
         self._llm = llm
         self._search_index = search_index
+        self._budget = budget
         self._settings = settings
 
     async def load(self, state: PipelineState) -> PipelineState:
         """What did an earlier attempt already save? We never pay for it again."""
         job = state["job"]
         async with self._database.for_restaurant(job.restaurant_id) as session:
-            return {
+            has_observations = await repository.has_observations(session, job)
+            loaded: PipelineState = {
                 "transcript": await repository.load_transcript(session, job),
-                "has_observations": await repository.has_observations(session, job),
+                "has_observations": has_observations,
+                "llm_calls": await repository.count_llm_calls(session, job),
                 "problems": [],
                 "tries": 0,
             }
+        if not has_observations:  # everything from here on costs money
+            await self._budget.check(job.restaurant_id)
+        return loaded
 
     async def transcribe(self, state: PipelineState) -> PipelineState:
         job = state["job"]
@@ -79,7 +87,11 @@ class PipelineNodes:
             self._llm, self._settings.extraction_prompt, self._usage(state["job"])
         )
         answer = await service.ask_once(transcript_of(state), state["problems"])
-        return {"answer": answer, "tries": state["tries"] + 1}
+        return {
+            "answer": answer,
+            "tries": state["tries"] + 1,
+            "llm_calls": state["llm_calls"] + 1,
+        }
 
     async def validate(self, state: PipelineState) -> PipelineState:
         """Plain code checks the AI. An invented quote never gets past this step."""
@@ -94,7 +106,7 @@ class PipelineNodes:
         return {"outcome": "done"}
 
     async def flag(self, state: PipelineState) -> PipelineState:
-        """The AI failed 3 times, so a person decides. We don't save data that we don't trust."""
+        """The AI failed too often, so a person decides. We don't save data that we don't trust."""
         return await self._finish(state["job"], "needs_review", error_code="bad_ai_answer")
 
     async def close(self, state: PipelineState) -> PipelineState:

@@ -5,6 +5,7 @@ import logging
 import random
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -26,6 +27,7 @@ from app.modules.assistant.service import Assistant
 from app.modules.assistant.writer import AnswerWriter, SourcedPoint, WrittenAnswer
 from app.modules.search.index import SearchIndex
 from app.modules.search.service import SearchService
+from app.modules.usage.budget import DailyBudget
 from app.providers.interfaces import LlmAnswer
 from app.tables import AiUsage, AssistantLog
 from tests.fake_embedder import FakeEmbedder
@@ -83,7 +85,9 @@ class Desk:
             SearchService(self.database, self.embedder),
             AnswerWriter(self.llm, "answer_v1"),
         )
-        self.assistant = Assistant(self.database, self._limiter, nodes)
+        self.assistant = Assistant(
+            self.database, self._limiter, nodes, DailyBudget(self.database, Decimal(200))
+        )
         app.state.assistant = self.assistant
 
     async def index(self, restaurant_id: UUID) -> None:
@@ -467,7 +471,7 @@ async def test_one_restaurant_has_a_limit_for_the_day(
     monkeypatch.setattr(desk.assistant._limiter, "count", count)
     desk.prepare(plan())
     await desk.ask()
-    (_, _, user), (per_day, name, its_restaurant) = counted
+    (_, _, user), (per_day, name, its_restaurant) = counted[-2:]
     assert (per_day, name) == ("200/day", "assistant")
     assert user != its_restaurant
 

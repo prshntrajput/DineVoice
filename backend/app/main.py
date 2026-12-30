@@ -27,6 +27,8 @@ from app.modules.feedback.router import router as feedback_router
 from app.modules.feedback.service import FeedbackService
 from app.modules.reports.router import router as reports_router
 from app.modules.restaurants.router import router as restaurant_router
+from app.modules.usage.budget import DailyBudget
+from app.modules.usage.router import router as usage_router
 from app.providers.s3_storage import S3Storage, create_s3_client
 from app.services import create_assistant
 
@@ -51,6 +53,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.managers = ManagerService(database, passwords)
     app.state.devices = DeviceService(database, limiter)
     app.state.database = database
+    app.state.limiter = limiter
+    app.state.budget = DailyBudget(database, settings.max_rupees_per_day)
     app.state.reader = FeedbackReader(database, storage)
     app.state.feedback = FeedbackService(database, storage, jobs)
     app.state.reviews = ReviewService(database, jobs)
@@ -81,4 +85,5 @@ api.include_router(restaurant_router)
 api.include_router(analytics_router)
 api.include_router(reports_router)
 api.include_router(assistant_router)
+api.include_router(usage_router)
 app.include_router(api)

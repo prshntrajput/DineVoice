@@ -17,6 +17,8 @@ from app.modules.pipeline.state import PipelineState
 
 # The longest way has 10 steps. A bug that makes a loop endless stops here and not at our bill.
 MAX_STEPS = 12
+# For one feedback in its whole life. A feedback that always fails can't cost more than this.
+MAX_LLM_CALLS = 12
 
 
 class Nodes(Protocol):
@@ -39,13 +41,16 @@ def after_load(state: PipelineState) -> str:
     """Start where the last attempt stopped."""
     if state["has_observations"]:
         return "close"
-    return "transcribe" if state["transcript"] is None else "extract"
+    if state["transcript"] is None:
+        return "transcribe"
+    return "extract" if state["llm_calls"] < MAX_LLM_CALLS else "flag"
 
 
 def after_validate(state: PipelineState) -> str:
     if not state["problems"]:
         return "save"
-    return "extract" if state["tries"] < MAX_TRIES else "flag"
+    may_ask_again = state["tries"] < MAX_TRIES and state["llm_calls"] < MAX_LLM_CALLS
+    return "extract" if may_ask_again else "flag"
 
 
 def build_graph(nodes: Nodes) -> Graph:
@@ -60,7 +65,7 @@ def build_graph(nodes: Nodes) -> Graph:
     graph.add_node("embed", nodes.embed)
 
     graph.add_edge(START, "load")
-    graph.add_conditional_edges("load", after_load, ["transcribe", "extract", "close"])
+    graph.add_conditional_edges("load", after_load, ["transcribe", "extract", "close", "flag"])
     graph.add_edge("transcribe", "extract")
     graph.add_edge("extract", "validate")
     graph.add_conditional_edges("validate", after_validate, ["save", "extract", "flag"])

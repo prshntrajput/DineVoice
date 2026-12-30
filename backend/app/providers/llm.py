@@ -21,6 +21,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
+from app.core.pace import NoPace, Pace
 from app.providers.interfaces import LlmAnswer
 from app.providers.retries import quick_retry
 
@@ -29,6 +30,7 @@ def create_llm(
     settings: Settings,
     tracer: BaseCallbackHandler | None = None,
     client_args: dict[str, Any] | None = None,
+    pace: Pace | None = None,
 ) -> "LangChainLlm":
     """Tests use `client_args` to put a fake server in place of Google."""
     # No temperature here: Gemini 3.5 ignores it.
@@ -41,7 +43,7 @@ def create_llm(
         callbacks=[tracer] if tracer else None,
         client_args=client_args,
     )
-    return LangChainLlm(chat_model, provider="gemini", model=settings.llm_model)
+    return LangChainLlm(chat_model, provider="gemini", model=settings.llm_model, pace=pace)
 
 
 def is_temporary(error: BaseException) -> bool:
@@ -79,8 +81,11 @@ def explain(error: BaseException | None) -> str:
 
 
 class LangChainLlm:
-    def __init__(self, chat_model: BaseChatModel, provider: str, model: str) -> None:
+    def __init__(
+        self, chat_model: BaseChatModel, provider: str, model: str, pace: Pace | None = None
+    ) -> None:
         self._chat_model = chat_model
+        self._pace = pace or NoPace()
         self.provider = provider
         self.model = model
 
@@ -107,5 +112,6 @@ class LangChainLlm:
         chat_model = self._chat_model.with_structured_output(
             shape, include_raw=True, method="json_schema"
         )
+        await self._pace.wait_turn()
         answer = await chat_model.ainvoke([SystemMessage(rules), HumanMessage(data)])
         return cast(dict[str, Any], answer)

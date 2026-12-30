@@ -16,7 +16,11 @@ class FakeNodes:
     """Writes down each step. The answer is good on try number `good_on_try`."""
 
     def __init__(
-        self, good_on_try: int, transcript: str | None = None, has_observations: bool = False
+        self,
+        good_on_try: int,
+        transcript: str | None = None,
+        has_observations: bool = False,
+        llm_calls: int = 0,
     ) -> None:
         self.steps: list[str] = []
         self.seen_problems: list[list[str]] = []
@@ -24,6 +28,7 @@ class FakeNodes:
         self._saved: PipelineState = {
             "transcript": transcript,
             "has_observations": has_observations,
+            "llm_calls": llm_calls,
             "problems": [],
             "tries": 0,
         }
@@ -39,7 +44,11 @@ class FakeNodes:
     async def extract(self, state: PipelineState) -> PipelineState:
         self.steps.append("extract")
         self.seen_problems.append(state["problems"])
-        return {"answer": ANSWER, "tries": state["tries"] + 1}
+        return {
+            "answer": ANSWER,
+            "tries": state["tries"] + 1,
+            "llm_calls": state["llm_calls"] + 1,
+        }
 
     async def validate(self, state: PipelineState) -> PipelineState:
         self.steps.append("validate")
@@ -106,3 +115,18 @@ async def test_one_feedback_leaves_nothing_behind_for_the_next() -> None:
     first = await graph.ainvoke({}, {"recursion_limit": MAX_STEPS})
     second = await graph.ainvoke({}, {"recursion_limit": MAX_STEPS})
     assert (first["tries"], second["tries"]) == (3, 3)
+
+
+@pytest.mark.parametrize(
+    ("earlier_calls", "steps"),
+    [
+        (12, ["load", "flag"]),
+        (11, ["load", "extract", "validate", "flag"]),
+        (10, ["load", "extract", "validate", "extract", "validate", "flag"]),
+    ],
+)
+async def test_one_feedback_never_costs_more_than_twelve_calls(
+    earlier_calls: int, steps: list[str]
+) -> None:
+    nodes = FakeNodes(good_on_try=99, transcript="words", llm_calls=earlier_calls)
+    assert await walk(nodes) == (steps, "needs_review")

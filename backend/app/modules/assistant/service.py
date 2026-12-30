@@ -8,7 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.core.db import Database
-from app.core.errors import PermanentProviderError, TemporaryProviderError
+from app.core.errors import OwnLimitReached, PermanentProviderError, TemporaryProviderError
 from app.core.rate_limit import RateLimiter
 from app.modules.analytics.queries import known_topics
 from app.modules.assistant import repository
@@ -18,6 +18,7 @@ from app.modules.assistant.schemas import Answer, Question
 from app.modules.assistant.state import AssistantState
 from app.modules.auth.service import KnownUser
 from app.modules.restaurants.service import get_settings_of
+from app.modules.usage.budget import DailyBudget
 
 logger = logging.getLogger(__name__)
 
@@ -33,17 +34,20 @@ class Assistant:
         database: Database,
         limiter: RateLimiter,
         nodes: AssistantNodes,
+        budget: DailyBudget,
         max_seconds: float = MAX_SECONDS,
     ) -> None:
         self._database = database
         self._limiter = limiter
         self._graph = build_graph(nodes)
+        self._budget = budget
         self._max_seconds = max_seconds
 
     async def ask(self, user: KnownUser, asked: Question, now: datetime | None = None) -> Answer:
         """Each question costs money. So without Redis, which counts them, nobody can ask."""
         await self._limiter.count("10/minute", "assistant", str(user.id))
         await self._limiter.count("200/day", "assistant", str(user.restaurant_id))
+        await self._budget.check(user.restaurant_id)
 
         now = now or datetime.now(UTC)
         start = await self._prepare(user, asked, now)
@@ -89,6 +93,8 @@ class Assistant:
         except TimeoutError as error:
             logger.warning("the assistant needed more than %s seconds", self._max_seconds)
             raise TemporaryProviderError("assistant_unavailable") from error
+        except OwnLimitReached:
+            raise  # nothing is broken, and the page can say when it works again
         except (TemporaryProviderError, PermanentProviderError) as error:
             logger.warning("the assistant does not work: code=%s", error.code)
             raise TemporaryProviderError("assistant_unavailable") from error

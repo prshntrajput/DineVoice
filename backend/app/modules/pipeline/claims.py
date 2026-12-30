@@ -112,6 +112,22 @@ async def finish(
     )
 
 
+async def wait_for_limit(
+    session: AsyncSession, job: Claim, error_code: str, seconds: float
+) -> None:
+    """One of our own limits is full. That is not a failed attempt, so we give it back."""
+    await update_if_mine(
+        session,
+        job,
+        status="queued",
+        error_code=error_code,
+        attempts=Feedback.attempts - 1,
+        next_attempt_at=func.now() + timedelta(seconds=seconds),
+        lock_token=None,
+        locked_until=None,
+    )
+
+
 async def try_later(
     session: AsyncSession, job: Claim, error_code: str, at_least: float | None = None
 ) -> str:

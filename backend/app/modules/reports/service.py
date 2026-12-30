@@ -16,6 +16,7 @@ from app.modules.reports.models import Report
 from app.modules.reports.schemas import Facts
 from app.modules.reports.writer import MIN_FEEDBACKS, ReportWriter
 from app.modules.restaurants.service import get_settings_of, list_restaurant_ids
+from app.modules.usage.budget import DailyBudget
 from app.modules.usage.meter import UsageMeter, UsageTable
 from app.providers.interfaces import JobQueue
 
@@ -29,9 +30,10 @@ async def ask_for_reports(database: Database, jobs: JobQueue) -> None:
 
 
 class ReportMaker:
-    def __init__(self, database: Database, writer: ReportWriter) -> None:
+    def __init__(self, database: Database, writer: ReportWriter, budget: DailyBudget) -> None:
         self._database = database
         self._writer = writer
+        self._budget = budget
 
     async def make(self, restaurant_id: UUID, now: datetime | None = None) -> None:
         """Safe to call every hour. If the report is finished, it only looks and does nothing."""
@@ -65,6 +67,7 @@ class ReportMaker:
             return await repository.find_week(session, restaurant_id, from_day, to_day)
 
     async def _add_words(self, report: Report) -> None:
+        await self._budget.check(report.restaurant_id)
         facts = Facts.model_validate(report.facts)
         async with self._database.for_restaurant(report.restaurant_id) as session:
             week = await look_up_examples(session, report.restaurant_id, facts)

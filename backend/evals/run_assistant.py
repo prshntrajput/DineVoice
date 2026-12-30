@@ -35,6 +35,7 @@ from app.modules.assistant.service import Assistant
 from app.modules.assistant.writer import AnswerWriter
 from app.modules.auth.service import KnownUser
 from app.modules.search.service import SearchService
+from app.modules.usage.budget import DailyBudget
 from app.providers.gemini_embedder import create_embedder
 from app.providers.interfaces import LlmAnswer, StructuredLlm
 from app.providers.llm import create_llm
@@ -162,7 +163,13 @@ async def ask_all(
         SearchService(database, create_embedder(settings)),
         AnswerWriter(llm, settings.answer_prompt),
     )
-    assistant = Assistant(database, cast(RateLimiter, NoLimit()), nodes, max_seconds=300)
+    assistant = Assistant(
+        database,
+        cast(RateLimiter, NoLimit()),
+        nodes,
+        DailyBudget(database, settings.max_rupees_per_day),
+        max_seconds=300,
+    )
     user = KnownUser(cafe.user_id, cafe.restaurant_id, "eval@example.com", "owner")
     results = []
     for asked in questions:

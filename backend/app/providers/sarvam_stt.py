@@ -8,6 +8,7 @@ from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
+from app.core.pace import NoPace, Pace
 from app.providers.interfaces import Transcript
 from app.providers.retries import quick_retry
 
@@ -43,8 +44,9 @@ class SarvamSpeechToText:
     provider = "sarvam"
     model = "saaras:v4"
 
-    def __init__(self, client: AsyncSarvamAI) -> None:
+    def __init__(self, client: AsyncSarvamAI, pace: Pace | None = None) -> None:
         self._client = client
+        self._pace = pace or NoPace()
 
     async def transcribe(self, parts: list[Path], keyterms: list[str]) -> Transcript:
         try:
@@ -61,6 +63,7 @@ class SarvamSpeechToText:
     @quick_retry(is_temporary, asked_wait)
     async def _transcribe_part(self, part: Path, keyterms: list[str]) -> Transcript:
         sound = await asyncio.to_thread(part.read_bytes)
+        await self._pace.wait_turn()
         response = await self._client.speech_to_text.transcribe(
             file=(part.name, sound, "audio/wav"),
             model=self.model,

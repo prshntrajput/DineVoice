@@ -9,6 +9,7 @@ from app.core.config import Settings, get_settings
 from app.core.cookies import DEVICE_COOKIE, SESSION_COOKIE
 from app.core.db import Database
 from app.core.errors import NotAllowed
+from app.core.rate_limit import RateLimiter
 from app.modules.assistant.service import Assistant
 from app.modules.auth.managers import ManagerService
 from app.modules.auth.service import AuthService, KnownUser
@@ -16,6 +17,7 @@ from app.modules.devices.service import DeviceService, KnownDevice
 from app.modules.feedback.reading import FeedbackReader
 from app.modules.feedback.review import ReviewService
 from app.modules.feedback.service import FeedbackService
+from app.modules.usage.budget import DailyBudget
 
 device_cookie = APIKeyCookie(name=DEVICE_COOKIE, scheme_name="Tablet", auto_error=False)
 session_cookie = APIKeyCookie(name=SESSION_COOKIE, scheme_name="User", auto_error=False)
@@ -51,10 +53,30 @@ def get_device_service(request: Request) -> DeviceService:
 DeviceServiceDep = Annotated[DeviceService, Depends(get_device_service)]
 
 
+def get_limiter(request: Request) -> RateLimiter:
+    return cast(RateLimiter, request.app.state.limiter)
+
+
+LimiterDep = Annotated[RateLimiter, Depends(get_limiter)]
+
+
 async def get_current_device(
     devices: DeviceServiceDep, token: Annotated[str | None, Depends(device_cookie)]
 ) -> KnownDevice:
     return await devices.recognize(token)
+
+
+CurrentDevice = Annotated[KnownDevice, Depends(get_current_device)]
+
+
+async def get_uploading_device(device: CurrentDevice, limiter: LimiterDep) -> KnownDevice:
+    """Counted by tablet and not by IP, because all tablets of a restaurant share one Wi-Fi."""
+    await limiter.count_if_possible(
+        ("10/minute", "upload", device.id),
+        ("300/day", "upload", device.id),
+        ("1000/day", "uploads_of_restaurant", device.restaurant_id),
+    )
+    return device
 
 
 def get_review_service(request: Request) -> ReviewService:
@@ -69,9 +91,14 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 
 async def get_current_user(
-    auth: AuthServiceDep, token: Annotated[str | None, Depends(session_cookie)]
+    auth: AuthServiceDep,
+    limiter: LimiterDep,
+    token: Annotated[str | None, Depends(session_cookie)],
 ) -> KnownUser:
-    return await auth.recognize(token)
+    """Every route for logged-in people uses this, so they all share one limit."""
+    user = await auth.recognize(token)
+    await limiter.count_if_possible(("120/minute", "user", user.id))
+    return user
 
 
 def get_manager_service(request: Request) -> ManagerService:
@@ -90,6 +117,11 @@ def get_database(request: Request) -> Database:
     return cast(Database, request.app.state.database)
 
 
+def get_budget(request: Request) -> DailyBudget:
+    return cast(DailyBudget, request.app.state.budget)
+
+
+BudgetDep = Annotated[DailyBudget, Depends(get_budget)]
 FeedbackReaderDep = Annotated[FeedbackReader, Depends(get_feedback_reader)]
 DatabaseDep = Annotated[Database, Depends(get_database)]
 AssistantDep = Annotated[Assistant, Depends(get_assistant)]
@@ -108,4 +140,4 @@ def get_current_owner(user: CurrentUser) -> KnownUser:
 
 
 CurrentOwner = Annotated[KnownUser, Depends(get_current_owner)]
-CurrentDevice = Annotated[KnownDevice, Depends(get_current_device)]
+UploadingDevice = Annotated[KnownDevice, Depends(get_uploading_device)]

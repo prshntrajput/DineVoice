@@ -5,6 +5,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -21,6 +22,7 @@ from app.modules.extraction.schemas import FeedbackAnalysis, Observation
 from app.modules.extraction.service import ExtractionService
 from app.modules.pipeline.service import FeedbackPipeline
 from app.modules.search.index import SearchIndex
+from app.modules.usage.budget import DailyBudget
 from app.modules.usage.meter import UsageList, UsageMeter
 from app.providers.interfaces import LlmAnswer, Transcript
 from app.providers.s3_storage import S3Storage
@@ -163,7 +165,8 @@ async def kitchen(database: Database, owner: AsyncEngine, bucket: Any, clip: byt
             await connection.execute(text(statement), values)
     stt, llm, embedder = FakeStt(), FakeLlm(), FakeEmbedder()
     search_index = SearchIndex(database, embedder)
-    pipeline = FeedbackPipeline(database, storage, stt, llm, search_index, settings)
+    budget = DailyBudget(database, Decimal(200))
+    pipeline = FeedbackPipeline(database, storage, stt, llm, search_index, budget, settings)
     return Kitchen(pipeline, stt, llm, embedder, owner, restaurant_id, feedback_id)
 
 

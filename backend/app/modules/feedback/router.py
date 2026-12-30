@@ -5,12 +5,12 @@ from fastapi import APIRouter, Query, Request
 
 from app.core.api import ErrorAnswer
 from app.dependencies import (
-    CurrentDevice,
     CurrentUser,
     FeedbackReaderDep,
     FeedbackServiceDep,
     ReviewServiceDep,
     SettingsDep,
+    UploadingDevice,
 )
 from app.modules.extraction.schemas import FeedbackAnalysis
 from app.modules.feedback.schemas import (
@@ -41,11 +41,11 @@ def form_for_the_docs() -> dict[str, Any]:
     "",
     status_code=202,
     openapi_extra=form_for_the_docs(),
-    responses={status: {"model": ErrorAnswer} for status in (401, 413, 415, 422, 503)},
+    responses={status: {"model": ErrorAnswer} for status in (401, 413, 415, 422, 429, 503)},
 )
 async def upload_feedback(
     request: Request,
-    device: CurrentDevice,
+    device: UploadingDevice,
     service: FeedbackServiceDep,
     settings: SettingsDep,
 ) -> UploadAnswer:

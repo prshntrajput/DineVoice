@@ -17,5 +17,7 @@ class PipelineState(TypedDict, total=False):
     # What was wrong with the last answer. Empty = the answer is good.
     problems: list[str]
     tries: int
+    # All LLM calls for this feedback, also those of earlier attempts. Each one costs money.
+    llm_calls: int
     # How it ended: "done" or "needs_review".
     outcome: str

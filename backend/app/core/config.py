@@ -1,5 +1,6 @@
 """All settings of the app. No other file may read environment variables."""
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -39,6 +40,12 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-2"
     # About 80% of what Google allows for our key. The free tier allows 15.
     llm_calls_per_minute: int = Field(default=12, gt=0)
+    # Google counts every text here, and not every call.
+    embedding_texts_per_minute: int = Field(default=80, gt=0)
+    # Sarvam allows 150 for the whole account.
+    sarvam_calls_per_minute: int = Field(default=120, gt=0)
+    # For each restaurant. After that, new feedback waits until tomorrow. About 500 feedbacks.
+    max_rupees_per_day: Decimal = Field(default=Decimal(200), gt=0)
     # The file name in extraction/prompts. Change it to go back to an older prompt.
     extraction_prompt: str = "extract_v2"
     # The same for the weekly report, in reports/prompts.

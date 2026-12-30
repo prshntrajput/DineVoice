@@ -63,5 +63,12 @@ class TemporaryProviderError(AppError):
         self.retry_after = retry_after
 
 
+class OwnLimitReached(TemporaryProviderError):
+    """Nothing is broken. We stop ourselves, so that it does not get too fast or too expensive."""
+
+    def __init__(self, code: str, retry_after: float) -> None:
+        super().__init__(code, retry_after)
+
+
 class PermanentProviderError(AppError):
     """An outside service refused our call. Trying again does not help."""

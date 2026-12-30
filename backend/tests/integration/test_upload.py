@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from pydantic import RedisDsn
 from redis.asyncio import Redis
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings, get_settings
 from app.core.cookies import DEVICE_COOKIE
 from app.core.queue import PROCESS_FEEDBACK, QUEUE_NAME, RedisJobQueue, create_broker
+from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.modules.devices.cli import add_tablet
 from app.modules.feedback.service import FeedbackService
@@ -33,8 +35,13 @@ MB = 1024 * 1024
 @pytest.fixture
 async def tablet(api: httpx.AsyncClient) -> httpx.AsyncClient:
     """The API client, connected to a restaurant."""
-    api.cookies.set(DEVICE_COOKIE, await add_tablet(OWNER_URL, "Test Cafe", ["dal"], "Table 1"))
+    await connect(api, "Table 1")
     return api
+
+
+async def connect(client: httpx.AsyncClient, name: str) -> None:
+    token = await add_tablet(OWNER_URL, "Test Cafe", ["dal"], name)
+    client.cookies.set(DEVICE_COOKIE, token)
 
 
 async def send(
@@ -81,6 +88,7 @@ async def test_twenty_equal_uploads_at_once_make_one_row(
     tablet: httpx.AsyncClient, owner: AsyncEngine
 ) -> None:
     submission = uuid4()
+    app.state.limiter = RateLimiter(RedisDsn("redis://localhost:1/0"))  # nobody counts
 
     answers = await asyncio.gather(*(send(tablet, submission=submission) for _ in range(20)))
 

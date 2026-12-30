@@ -7,11 +7,12 @@ from app.core.text import has_only_latin_letters, without_tags
 from app.core.tracing import trace_labels
 from app.modules.extraction.evidence import missing_evidence
 from app.modules.extraction.schemas import FeedbackAnalysis
-from app.modules.usage.meter import UsageMeter
+from app.modules.usage.meter import Step, UsageMeter
 from app.providers.interfaces import LlmAnswer, StructuredLlm
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 MAX_TRIES = 3
+EXTRACTION_STEP: Step = "extraction"
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ class ExtractionService:
         """One question to the LLM. `problems` says what was wrong with its last answer."""
         message = build_message(transcript, problems)
         async with self._usage.measure(
-            "extraction", self._llm.provider, self._llm.model, self._prompt_version
+            EXTRACTION_STEP, self._llm.provider, self._llm.model, self._prompt_version
         ) as call:
             with trace_labels(self._prompt_version):
                 answer = await self._llm.ask(self._rules, message, FeedbackAnalysis)

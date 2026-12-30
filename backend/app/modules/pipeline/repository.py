@@ -5,15 +5,17 @@ Every function that saves something first checks that we still own the job.
 
 from decimal import Decimal
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert as insert_or_skip
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.schemas import FeedbackAnalysis
+from app.modules.extraction.service import EXTRACTION_STEP
 from app.modules.feedback.models import ObservationRow, TranscriptRow
 from app.modules.feedback.observations import replace_observations
 from app.modules.pipeline.claims import Claim, finish, update_if_mine
 from app.modules.transcription.service import TranscriptionResult
+from app.modules.usage.models import AiUsage
 
 
 async def load_transcript(session: AsyncSession, job: Claim) -> str | None:
@@ -35,6 +37,17 @@ async def has_observations(session: AsyncSession, job: Claim) -> bool:
         )
     )
     return bool(found)
+
+
+async def count_llm_calls(session: AsyncSession, job: Claim) -> int:
+    found = await session.scalar(
+        select(func.count()).where(
+            AiUsage.restaurant_id == job.restaurant_id,
+            AiUsage.feedback_id == job.feedback_id,
+            AiUsage.step == EXTRACTION_STEP,
+        )
+    )
+    return found or 0
 
 
 async def save_transcript(

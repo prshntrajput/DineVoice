@@ -18,6 +18,7 @@ from app.core.queue import (
     RedisJobQueue,
     create_broker,
 )
+from app.core.rate_limit import RateLimiter
 from app.modules.pipeline.sweeper import Sweeper
 from app.modules.reports.service import ask_for_reports
 from app.modules.search.index import ask_for_missing_vectors
@@ -35,14 +36,16 @@ async def start(state: TaskiqState) -> None:
     state.sweeper_engine = create_engine(settings.sweeper_database_url, pool_size=1)
     state.database = Database(state.engine)
     state.jobs = RedisJobQueue(broker)
-    state.pipeline = create_pipeline(settings, state.database)
-    state.reports = create_report_maker(settings, state.database)
-    state.search_index = create_search_index(settings, state.database)
+    state.limiter = RateLimiter(settings.redis_url)
+    state.pipeline = create_pipeline(settings, state.database, state.limiter)
+    state.reports = create_report_maker(settings, state.database, state.limiter)
+    state.search_index = create_search_index(settings, state.database, state.limiter)
     state.sweeper = Sweeper(state.sweeper_engine, state.jobs)
 
 
 @broker.on_event(TaskiqEvents.WORKER_SHUTDOWN)
 async def stop(state: TaskiqState) -> None:
+    await state.limiter.close()
     await state.engine.dispose()
     await state.sweeper_engine.dispose()
 

@@ -10,6 +10,7 @@ from google.genai import errors, types
 
 from app.core.config import Settings
 from app.core.errors import AppError, PermanentProviderError, TemporaryProviderError
+from app.core.pace import NoPace, Pace
 from app.providers.interfaces import VECTOR_SIZE, Vectors
 from app.providers.llm import asked_wait
 from app.providers.retries import quick_retry
@@ -19,7 +20,9 @@ TOO_MANY_REQUESTS = 429
 
 
 def create_embedder(
-    settings: Settings, transport: httpx2.AsyncBaseTransport | None = None
+    settings: Settings,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    pace: Pace | None = None,
 ) -> "GeminiEmbedder":
     """Tests use `transport` to put a fake server in place of Google."""
     http = httpx2.AsyncClient(transport=transport, timeout=TIMEOUT_SECONDS)
@@ -27,7 +30,7 @@ def create_embedder(
         api_key=settings.gemini_api_key.get_secret_value(),
         http_options=types.HttpOptions(httpx_async_client=http),
     )
-    return GeminiEmbedder(client, settings.embedding_model)
+    return GeminiEmbedder(client, settings.embedding_model, pace)
 
 
 def is_temporary(error: BaseException) -> bool:
@@ -45,8 +48,9 @@ def to_our_error(error: errors.APIError | httpx2.TransportError) -> AppError:
 class GeminiEmbedder:
     provider = "gemini"
 
-    def __init__(self, client: genai.Client, model: str) -> None:
+    def __init__(self, client: genai.Client, model: str, pace: Pace | None = None) -> None:
         self._client = client
+        self._pace = pace or NoPace()
         self.model = model
 
     # This model has no setting for the task. It wants it written in the text, like this.
@@ -71,6 +75,7 @@ class GeminiEmbedder:
 
     @quick_retry(is_temporary, asked_wait)
     async def _call(self, texts: list[str]) -> types.EmbedContentResponse:
+        await self._pace.wait_turn(len(texts))
         # Each text needs its own Content. A simple list of texts gives one vector for all of them.
         return await self._client.aio.models.embed_content(
             model=self.model,
