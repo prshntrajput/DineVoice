@@ -34,7 +34,9 @@ This project is in progress.
 - [x] Home page with counts and trends
 - [x] Weekly report
 - [x] Search by meaning, by words, and with filters
-- [ ] Assistant that answers the owner's questions from real feedback
+- [x] Assistant that answers the owner's questions from real feedback
+- [ ] Limits, alerts and a load test
+- [ ] Running on a real server
 
 ## The recording screen
 
@@ -72,6 +74,51 @@ Every Monday at 6 in the morning, in the restaurant's own time, the owner gets a
 - Fewer than 5 customers get no summary, because one person would change everything.
 - A report holds feedback IDs and not what customers said. If a feedback is deleted, its words are gone from old reports too.
 - The job runs every hour and does nothing if the report is finished. So a missed Monday repairs itself, and ten jobs at once still make one report.
+
+## The assistant
+
+The owner asks in English, Hindi or Hinglish: "How many complained about the coffee, and why?"
+
+> **4 of 26 customers complained about coffee**
+>
+> Customers said that the coffee was cold.
+> "Coffee फिर से ठंडी मिली"
+> "Coffee ठंडी थी"
+
+```mermaid
+flowchart LR
+    question([question]) --> understand[understand: the AI fills a form]
+    understand --> check{does our code accept it?}
+    check -->|no: ask again and show the mistake| understand
+    check -->|how many| count[count with SQL]
+    check -->|why| search[search by meaning]
+    check -->|a poem, please| refuse([not our topic])
+    count -->|and why?| search
+    search -->|found| write[write: the AI makes sentences]
+    search -->|nothing found| nobody([nobody said this])
+    write --> proof{is every source real?}
+    proof -->|no: ask again and show the mistake| write
+    proof -->|yes| answer([answer with proof])
+```
+
+- **The AI never writes SQL.** It fills a form with a topic, a feeling and a period. Our code checks the form and builds the query. The form has no field for a restaurant, so even a tricked AI can only ask for things that the owner may see anyway.
+- **Numbers never go through the AI.** Postgres counts, and the page shows the number directly. A click on it opens exactly these feedbacks.
+- **Every sentence needs a source.** The AI gets the found points with short numbers and must say which ones a sentence comes from. Code refuses a source that doesn't exist, and a number that is not in the source. After 3 wrong texts, the owner sees only the customers' own words.
+- **It can say "nobody said this".** The search always finds the closest points, so the AI first has to decide if they answer the question at all. If nobody talked about parking, it doesn't count all customers and call them parking.
+- **"And last month?" works.** The AI sees the last 3 questions of the same person in the same conversation, and writes the new one as a complete question. It never sees earlier answers.
+- **It can't become expensive.** 10 questions in a minute for each person and 200 in a day for each restaurant. One question costs about 0.10 rupees and takes 3 to 5 seconds.
+- **If the AI is down,** the page says so, and the dashboard works as always.
+
+I measured it with 63 questions about a made-up café, where I know the right answers. While I worked on the prompts I looked only at 42 of them. A second AI call reads every sentence next to its sources and judges if they really say the same. I tested this judge too, with right and wrong sentences: it was right in 19 of 20 cases, and once too strict.
+
+| The last run | Result |
+|---|---|
+| Right answers, 42 practice questions | 41 |
+| Right answers, 21 hidden questions | 21 |
+| Right numbers | 26 of 26 |
+| Sentences that say the same as their source | 44 of 44 |
+
+The one miss: "Which area gets the most praise?" was answered with dishes and not with areas. In two earlier runs the same question was right, so the AI is not the same every time. An earlier run also showed a real mistake. For "How many were unhappy, and why?" the AI sometimes said that no feedback answers this, until one sentence in the prompt made it clear. The questions and the café are made up, and I wrote both, so real owners will find harder ones.
 
 ## When the AI can't do it
 
@@ -151,7 +198,7 @@ All Gemini code is in two small files, `llm.py` and `gemini_embedder.py` in `bac
 
 ## How the search works
 
-The owner asks about "drinks that were not hot enough", and the search finds "The coffee was cold", which a customer said as "Coffee ठंडी थी". The assistant will answer from these points.
+The owner asks about "drinks that were not hot enough", and the search finds "The coffee was cold", which a customer said as "Coffee ठंडी थी". The assistant answers from these points.
 
 1. Every point becomes a vector, a list of 768 numbers that holds its meaning. Points are short English sentences, also for Hindi feedback, so a question in any of the three languages finds them.
 2. A question is searched in two ways: by meaning with pgvector, and by exact words with the full-text search of Postgres.
@@ -173,7 +220,7 @@ What I learned from it:
 
 - Joining both was not better than meaning alone on this small set. The search by words stays because it is free and also finds points that have no vector yet.
 - My first version accepted a point with any one word of the question. That moved wrong points up, so now all important words must match.
-- For 3 of the 10 questions that nobody talked about, it still finds something. "Pizza" finds other food. So the assistant must check if the points really answer the question.
+- For 3 of the 10 questions that nobody talked about, it still finds something. "Pizza" finds other food. So the assistant checks if the points really answer the question.
 - There is no special vector index yet. Postgres compares every point of the restaurant, which took 53 ms for 5,000 points and 341 ms for 36,000 on my laptop. An index like HNSW is faster but can miss points.
 
 ## How we know if the AI is right
@@ -285,6 +332,7 @@ uv run python -m evals.run_extraction
 uv run python -m evals.run_extraction --prompt extract_v1 extract_v2 --runs 3
 uv run python -m evals.run_reports           # the texts of the weekly report
 uv run python -m evals.run_search            # recall@8 of the search
+uv run python -m evals.run_assistant         # the answers of the assistant
 ```
 
 Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database and upload tests need Docker running, and use their own database and bucket:
