@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     extraction_prompt: str = "extract_v2"
     # The same for the weekly report, in reports/prompts.
     report_prompt: str = "report_v1"
+    # And for the two steps of the assistant, in assistant/prompts.
+    plan_prompt: str = "plan_v1"
+    answer_prompt: str = "answer_v1"
 
     # The address of our web app, as the browser shows it. Changes from other sites are refused.
     web_origin: str = "http://localhost:3000"

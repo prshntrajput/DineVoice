@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.db import Database
 from app.core.errors import PermanentProviderError, TemporaryProviderError
+from app.modules.feedback.points import PointFilter
 from app.modules.search import index
 from app.modules.search.index import SearchIndex, ask_for_missing_vectors
 from app.modules.search.queries import Scope
@@ -28,6 +29,10 @@ pytestmark = pytest.mark.anyio
 
 EVERYTHING = SearchFilter()
 NOON = datetime(2026, 12, 15, 6, 30, tzinfo=UTC)  # 12:00 in India
+
+
+def only(**wanted: Any) -> SearchFilter:
+    return SearchFilter(points=PointFilter(**wanted))
 
 
 class Cafe:
@@ -205,15 +210,37 @@ async def test_filters_work_inside_the_search(cafe: Cafe, has_vectors: bool) -> 
         await cafe.index.fill(cafe.id)
     question = "hot drinks" if has_vectors else "coffee"
 
-    drinks = await cafe.find(question, SearchFilter(category="drink_quality"))
-    praise = await cafe.find(question, SearchFilter(sentiment="positive"))
-    both = await cafe.find(question, SearchFilter(category="price", sentiment="positive"))
+    drinks = await cafe.find(question, only(categories=("drink_quality",)))
+    praise = await cafe.find(question, only(sentiment="positive"))
+    both = await cafe.find(question, only(categories=("price",), sentiment="positive"))
 
     assert (set(drinks), praise, both) == (
         {"Coffee was cold", "Coffee was great"},
         ["Coffee was great"],
         [],
     )
+
+
+async def test_an_overview_shows_the_biggest_topics_first(cafe: Cafe) -> None:
+    for number in range(5):
+        when = NOON + timedelta(hours=number)
+        await cafe.add(f"Coffee {number}", aspect="coffee", feedback_at=when)
+    for number in range(3):
+        await cafe.add(f"Tea {number}", aspect="tea", sentiment="negative")
+    await cafe.add("Bill 0", aspect="bill")
+
+    async def overview(wanted: SearchFilter) -> list[str]:
+        return [p.observation for p in await cafe.service.overview(cafe.id, wanted)]
+
+    everything = await overview(EVERYTHING)
+    assert everything[:2] == ["Coffee 4", "Coffee 3"]
+    assert [name.split()[0] for name in everything] == [
+        *("Coffee", "Coffee", "Tea", "Tea", "Bill"),  # two of each topic, then the rest
+        *("Coffee", "Coffee", "Tea"),
+    ]
+    assert len(await overview(only(sentiment="negative"))) == 3
+    assert await overview(SearchFilter(to_day=date(2020, 1, 1))) == []
+    assert cafe.embedder.calls == []
 
 
 async def test_points_of_another_restaurant_are_never_found(

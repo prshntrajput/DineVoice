@@ -13,6 +13,7 @@ from app.core.queue import RedisJobQueue, create_broker
 from app.core.rate_limit import RateLimiter
 from app.dependencies import check_origin
 from app.modules.analytics.router import router as analytics_router
+from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.managers import ManagerService
 from app.modules.auth.passwords import Passwords
 from app.modules.auth.router import managers_router
@@ -27,6 +28,7 @@ from app.modules.feedback.service import FeedbackService
 from app.modules.reports.router import router as reports_router
 from app.modules.restaurants.router import router as restaurant_router
 from app.providers.s3_storage import S3Storage, create_s3_client
+from app.services import create_assistant
 
 
 class HealthStatus(BaseModel):
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.reader = FeedbackReader(database, storage)
     app.state.feedback = FeedbackService(database, storage, jobs)
     app.state.reviews = ReviewService(database, jobs)
+    app.state.assistant = create_assistant(settings, database, limiter)
     yield
     await limiter.close()
     await broker.shutdown()
@@ -77,4 +80,5 @@ api.include_router(feedback_router)
 api.include_router(restaurant_router)
 api.include_router(analytics_router)
 api.include_router(reports_router)
+api.include_router(assistant_router)
 app.include_router(api)

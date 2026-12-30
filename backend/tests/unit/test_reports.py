@@ -7,8 +7,9 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.core.errors import TemporaryProviderError
+from app.core.numbers import numbers_in
 from app.modules.analytics.schemas import Counts
-from app.modules.reports.check import find_problems, numbers_in
+from app.modules.reports.check import find_problems
 from app.modules.reports.facts import Week, last_week
 from app.modules.reports.schemas import ExampleInReport, TopicWithExamples, WeeklyWords
 from app.modules.reports.writer import ReportWriter, build_message

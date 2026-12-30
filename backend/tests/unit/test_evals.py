@@ -8,10 +8,11 @@ from app.modules.extraction.service import PROMPTS_DIR
 from app.modules.reports.schemas import WeeklyWords
 from evals import golden_set, review
 from evals.golden_set import Example, Point, load_examples, save_examples
+from evals.made_up_cafe import MadeUpPoint, load
 from evals.metrics import Score, compare, recall_at, reciprocal_rank, score_by_category
 from evals.run_extraction import Pace, run
 from evals.run_reports import WEEKS_FILE, MadeUpWeek, Result
-from evals.run_search import MadeUpPoint, Question, load, mark
+from evals.run_search import Question, mark
 from evals.run_search import Result as SearchResult
 from evals.saved_vectors import TEXTS_PER_MINUTE, SavedVectors
 from tests.fake_embedder import FakeEmbedder

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from app.core.text import without_tags
+from app.core.text import one_line, tagged
 from app.core.tracing import trace_labels
 from app.modules.analytics.schemas import Counts
 from app.modules.reports.check import find_problems
@@ -94,12 +94,3 @@ def describe(topics: list[TopicWithExamples]) -> list[str]:
         lines.append(f"Topic {number}: {one_line(topic.name)} ({topic.now} customers)")
         lines += [f"- {one_line(example.observation)}" for example in topic.examples]
     return lines or ["No topics."]
-
-
-def tagged(name: str, lines: list[str]) -> str:
-    return "\n".join([f"<{name}>", *lines, f"</{name}>"])
-
-
-def one_line(text: str) -> str:
-    """What came from a customer can't look like a new topic, or close our tags."""
-    return " ".join(without_tags(text).split())

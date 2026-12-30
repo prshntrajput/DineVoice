@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.db import Database, create_engine
 from app.core.errors import AppError
 from app.modules.extraction.schemas import Category, Sentiment
+from app.modules.feedback.points import PointFilter
 from app.modules.restaurants.models import Restaurant
 from app.modules.search.schemas import FoundPoint, SearchFilter
 from app.modules.search.service import SearchService
@@ -50,7 +51,8 @@ def main() -> int:
     args = parser.parse_args()
 
     from_day = date.today() - timedelta(days=args.days) if args.days else None
-    wanted = SearchFilter(from_day=from_day, category=args.category, sentiment=args.sentiment)
+    categories = (args.category,) if args.category else ()
+    wanted = SearchFilter(from_day=from_day, points=PointFilter(args.sentiment, categories))
     try:
         points = asyncio.run(find(args.restaurant, args.question, wanted))
     except AppError as error:

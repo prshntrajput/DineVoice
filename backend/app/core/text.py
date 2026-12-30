@@ -27,3 +27,21 @@ def has_only_latin_letters(text: str) -> bool:
 def without_tags(text: str) -> str:
     """Nobody can close our <transcript> tag early and write text outside of it."""
     return text.replace("<", " ").replace(">", " ")
+
+
+def one_line(text: str) -> str:
+    """What came from outside can't look like a new line of ours, or close our tags."""
+    return " ".join(without_tags(text).split())
+
+
+def tagged(name: str, lines: list[str]) -> str:
+    return "\n".join([f"<{name}>", *lines, f"</{name}>"])
+
+
+def with_problems(message: str, problems: list[str]) -> str:
+    """Shows the AI what was wrong with its last answer, so it can fix exactly that."""
+    if not problems:
+        return message
+    lines = [f"- {one_line(problem)}" for problem in problems]
+    intro = "Your last answer had these problems. Answer again and fix them."
+    return f"{message}\n\n{intro}\n{tagged('problems', lines)}"

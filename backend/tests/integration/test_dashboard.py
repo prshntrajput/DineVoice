@@ -57,7 +57,7 @@ async def add(
     return str(ids["id"])
 
 
-async def ids(client: httpx.AsyncClient, **wanted: str) -> list[str]:
+async def ids(client: httpx.AsyncClient, **wanted: str | list[str]) -> list[str]:
     answer = await client.get("/feedback", params=wanted)
     assert answer.status_code == 200, answer.text
     return [item["id"] for item in answer.json()["items"]]

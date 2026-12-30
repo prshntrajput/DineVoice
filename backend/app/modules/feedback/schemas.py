@@ -1,7 +1,7 @@
 """What comes into the feedback API and what goes out."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,10 +39,11 @@ class FeedbackFilter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: Status | None = None
-    category: Category | None = None
+    # One or more, like ?category=service&category=price. The point needs only one of them.
+    category: list[Category] = Field(default=[], max_length=11)
     sentiment: Sentiment | None = None
-    # The exact topic, like "coffee". The home page uses it to show who is behind a number.
-    aspect: SafeText | None = Field(default=None, max_length=60)
+    # Exact topics, like "coffee". The dashboard uses them to show who is behind a number.
+    aspect: list[Annotated[SafeText, Field(max_length=60)]] = Field(default=[], max_length=30)
     from_day: date | None = None
     # Python can't count further than the year 9999.
     to_day: date | None = Field(default=None, lt=date(9999, 1, 1))

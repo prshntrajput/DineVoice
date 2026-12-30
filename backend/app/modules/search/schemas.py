@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from app.modules.extraction.schemas import Category, Sentiment
+from app.modules.feedback.points import PointFilter
 
 
 class SearchFilter(BaseModel):
@@ -11,8 +12,7 @@ class SearchFilter(BaseModel):
 
     from_day: date | None = None
     to_day: date | None = None
-    category: Category | None = None
-    sentiment: Sentiment | None = None
+    points: PointFilter = PointFilter()
 
 
 class FoundPoint(BaseModel):

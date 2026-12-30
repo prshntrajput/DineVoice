@@ -11,13 +11,22 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import Database
-from app.tables import AiUsage, Base, Embedding, Feedback, ObservationRow, Report, TranscriptRow
+from app.tables import (
+    AiUsage,
+    AssistantLog,
+    Base,
+    Embedding,
+    Feedback,
+    ObservationRow,
+    Report,
+    TranscriptRow,
+)
 from tests.integration.conftest import RestaurantForTest
 
 pytestmark = pytest.mark.anyio
 
 Two = tuple[RestaurantForTest, RestaurantForTest]
-PROTECTED = [Feedback, TranscriptRow, ObservationRow, AiUsage, Report, Embedding]
+PROTECTED = [Feedback, TranscriptRow, ObservationRow, AiUsage, Report, Embedding, AssistantLog]
 
 
 @pytest.mark.parametrize("table", PROTECTED)
@@ -122,6 +131,7 @@ async def test_every_table_with_a_restaurant_has_the_wall(owner: AsyncEngine) ->
         "UPDATE ai_usage SET cost_inr = 0",
         "UPDATE reports SET facts = '{}'",
         "UPDATE embeddings SET model = 'x'",
+        "UPDATE assistant_logs SET question = 'x'",
         "INSERT INTO devices (restaurant_id, name) VALUES (gen_random_uuid(), 'x')",
         "UPDATE devices SET restaurant_id = gen_random_uuid()",
         "UPDATE restaurants SET name = 'x'",

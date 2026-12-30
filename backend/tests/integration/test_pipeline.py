@@ -291,7 +291,8 @@ async def test_a_service_is_down_so_try_later(
             now = await connection.scalar(select(func.now()))
         assert now is not None
         wait = feedback.next_attempt_at - now
-        assert timedelta(minutes=minutes - 0.2) < wait <= timedelta(minutes=minutes)
+        # Not exact, because the clock of a computer is sometimes corrected by a second or two.
+        assert abs(wait - timedelta(minutes=minutes)) < timedelta(seconds=12)
 
 
 async def test_copies_of_a_job_do_not_use_up_the_attempts(kitchen: Kitchen) -> None:

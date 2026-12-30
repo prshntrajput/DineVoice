@@ -8,6 +8,7 @@ from app.core.days import start_of
 from app.core.db import Database
 from app.modules.analytics import queries
 from app.modules.analytics.schemas import Counts, Summary, Topic, Trend, TrendDay, TrendFilter
+from app.modules.feedback.points import PointFilter
 from app.modules.restaurants.service import get_settings_of
 
 TOP = 5
@@ -40,13 +41,13 @@ async def summary_of_days(
             await queries.top_topics(
                 session,
                 restaurant_id,
-                sentiment,
+                wanted,
                 before=before,
                 since=since,
                 until=until,
                 limit=top,
             )
-            for sentiment in ("negative", "positive")
+            for wanted in (queries.COMPLAINT, queries.PRAISE)
         ]
     return Summary(
         now=counts(first_day, last_day, *now),
@@ -79,7 +80,7 @@ async def trend(database: Database, restaurant_id: UUID, wanted: TrendFilter) ->
         rows = await queries.count_by_day(
             session,
             restaurant_id,
-            wanted.category,
+            PointFilter("negative", (wanted.category,) if wanted.category else ()),
             since=start_of(days[0], zone),
             until=start_of(today, zone, days_later=1),
             timezone=timezone,
