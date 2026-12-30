@@ -99,6 +99,44 @@ export const REPORT: Schemas["WeeklyReport"] = {
   ],
 };
 
+const COUNTED: Schemas["Numbers"] = {
+  show: "count",
+  sentiment: "negative",
+  categories: [],
+  topics: ["coffee", "filter coffee"],
+  now: { from_day: "2026-11-22", to_day: "2026-12-21", matching: 6, feedbacks: 20 },
+  before: { from_day: "2026-10-23", to_day: "2026-11-21", matching: 5, feedbacks: 10 },
+  not_read: 0,
+  top_topics: [],
+  by_category: [],
+  by_day: [],
+};
+
+/** "How many complained about the coffee, and why?" */
+export const ANSWER: Schemas["Answer"] & { numbers: Schemas["Numbers"] } = {
+  outcome: "answered",
+  from_day: "2026-11-22",
+  to_day: "2026-12-21",
+  numbers: COUNTED,
+  could_not_count: false,
+  no_reasons: false,
+  points: [
+    { text: "Customers said that the coffee was cold.", sources: [1, 2] },
+    { text: "A customer said that the coffee was weak.", sources: [3] },
+  ],
+  sources: [
+    { ...COLD_COFFEE, evidence: "coffee ठंडी थी" },
+    { ...COLD_COFFEE, feedback_id: "f2", evidence: "एकदम ठंडी coffee" },
+    { ...COLD_COFFEE, feedback_id: "f3", observation: "It was weak.", evidence: "फीकी coffee" },
+  ].map(({ created_at, ...said }, place) => ({
+    ...said,
+    number: place + 1,
+    feedback_at: created_at,
+    sentiment: "negative",
+    aspect: "coffee",
+  })),
+};
+
 /** The AI gave up on this one, so it has only the customer's words. */
 export function unread(id: string): Detail {
   return { ...COFFEE, id, status: "needs_review", summary: null, points: [] };
@@ -114,6 +152,9 @@ export class FakeDashboard {
   menuWords = ["ghee", "kadhi"];
   numbers = NUMBERS;
   reports: Schemas["WeeklyReport"][] = [REPORT];
+  /** What the assistant says next: an answer, or the code of a problem. */
+  answers: (Partial<Schemas["Answer"]> | string)[] = [ANSWER];
+  questions: Schemas["Question"][] = [];
   /** Every request, like "GET /feedback?sentiment=negative". */
   asked: string[] = [];
   /** The last thing that a form sent. */
@@ -168,6 +209,7 @@ export class FakeDashboard {
     }
     if (call === "GET /analytics/summary") return route.fulfill({ json: this.numbers });
     if (call === "GET /analytics/trend") return route.fulfill({ json: trend(url.searchParams) });
+    if (call === "POST /assistant/ask") return this.answerQuestion(route);
     if (path.startsWith("/reports")) return this.aboutReports(route, path.split("/")[2]);
     if (path.endsWith("/review")) return this.review(route, path.split("/")[2]);
     if (call === "GET /feedback") return route.fulfill({ json: this.list(url.searchParams) });
@@ -176,6 +218,13 @@ export class FakeDashboard {
     }
     const found = this.feedback.find(({ id }) => path === `/feedback/${id}`);
     return found ? route.fulfill({ json: found }) : refuse(route, 404, "feedback_not_found");
+  }
+
+  private answerQuestion(route: Route): Promise<void> {
+    this.questions.push(this.sent as Schemas["Question"]);
+    const next = this.answers.shift() ?? ANSWER;
+    if (typeof next === "string") return refuse(route, next === "rate_limited" ? 429 : 503, next);
+    return route.fulfill({ json: { ...ANSWER, ...next } });
   }
 
   private review(route: Route, id: string): Promise<void> {

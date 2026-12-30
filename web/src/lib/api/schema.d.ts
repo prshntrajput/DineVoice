@@ -394,14 +394,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description The restaurant comes from the login. Nothing in the question can change it.
+         */
+        post: operations["ask_api_v1_assistant_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Answer */
+        Answer: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "answered" | "only_sources" | "no_feedback" | "not_about_feedback" | "not_understood";
+            /** From Day */
+            from_day?: string | null;
+            /** To Day */
+            to_day?: string | null;
+            numbers?: components["schemas"]["Numbers"] | null;
+            /**
+             * Could Not Count
+             * @default false
+             */
+            could_not_count: boolean;
+            /**
+             * No Reasons
+             * @default false
+             */
+            no_reasons: boolean;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["AnswerPoint"][];
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["Source"][];
+        };
+        /** AnswerPoint */
+        AnswerPoint: {
+            /** Text */
+            text: string;
+            /** Sources */
+            sources: number[];
+        };
         /** AudioLink */
         AudioLink: {
             /** Url */
             url: string;
+        };
+        /** CategoryCount */
+        CategoryCount: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other";
+            /** Now */
+            now: number;
         };
         /**
          * Counts
@@ -424,6 +494,18 @@ export interface components {
             with_complaint: number;
             /** With Praise */
             with_praise: number;
+        };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Feedbacks */
+            feedbacks: number;
+            /** Matching */
+            matching: number;
         };
         /** ErrorAnswer */
         ErrorAnswer: {
@@ -587,6 +669,42 @@ export interface components {
             name: string;
         };
         /**
+         * Numbers
+         * @description Counted by Postgres. The AI never sees them, so it can't change them.
+         */
+        Numbers: {
+            /**
+             * Show
+             * @enum {string}
+             */
+            show: "count" | "top_topics" | "by_category" | "by_day";
+            /** Sentiment */
+            sentiment: ("positive" | "negative" | "neutral") | null;
+            /** Categories */
+            categories: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other")[];
+            /** Topics */
+            topics: string[];
+            now: components["schemas"]["PartOfAll"];
+            before: components["schemas"]["PartOfAll"] | null;
+            /** Not Read */
+            not_read: number;
+            /**
+             * Top Topics
+             * @default []
+             */
+            top_topics: components["schemas"]["Topic"][];
+            /**
+             * By Category
+             * @default []
+             */
+            by_category: components["schemas"]["CategoryCount"][];
+            /**
+             * By Day
+             * @default []
+             */
+            by_day: components["schemas"]["DayCount"][];
+        };
+        /**
          * Observation
          * @description One separate point from the customer.
          */
@@ -624,6 +742,26 @@ export interface components {
         PairInput: {
             /** Code */
             code: string;
+        };
+        /**
+         * PartOfAll
+         * @description For example 7 of 52 customers.
+         */
+        PartOfAll: {
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            /** Matching */
+            matching: number;
+            /** Feedbacks */
+            feedbacks: number;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -687,6 +825,16 @@ export interface components {
              */
             sentiment: "positive" | "negative" | "neutral";
         };
+        /** Question */
+        Question: {
+            /** Question */
+            question: string;
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+        };
         /** ReportInList */
         ReportInList: {
             /**
@@ -730,6 +878,35 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "done";
+        };
+        /**
+         * Source
+         * @description What one customer said. The number is the one behind each point of the answer.
+         */
+        Source: {
+            /** Number */
+            number: number;
+            /**
+             * Feedback Id
+             * Format: uuid
+             */
+            feedback_id: string;
+            /**
+             * Feedback At
+             * Format: date-time
+             */
+            feedback_at: string;
+            /**
+             * Sentiment
+             * @enum {string}
+             */
+            sentiment: "positive" | "negative" | "neutral";
+            /** Aspect */
+            aspect: string;
+            /** Observation */
+            observation: string;
+            /** Evidence */
+            evidence: string;
         };
         /** Summary */
         Summary: {
@@ -1460,9 +1637,9 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("queued" | "processing" | "done" | "needs_review" | "failed") | null;
-                category?: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other") | null;
+                category?: ("food_quality" | "drink_quality" | "ingredient_quality" | "consistency" | "service" | "waiting_time" | "cleanliness" | "ambience" | "price" | "order_accuracy" | "other")[];
                 sentiment?: ("positive" | "negative" | "neutral") | null;
-                aspect?: string | null;
+                aspect?: string[];
                 from_day?: string | null;
                 to_day?: string | null;
                 cursor?: string | null;
@@ -1969,6 +2146,66 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    ask_api_v1_assistant_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

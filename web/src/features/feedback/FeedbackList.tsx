@@ -2,13 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { Button, Field, Select } from "@/lib/ui";
-import { NO_FILTERS, type Filters } from "./api";
+import { NO_FILTERS, toQuery, type Category, type Filters } from "./api";
 import { FeedbackPages } from "./FeedbackPages";
 import { CATEGORIES, SENTIMENTS, STATUSES } from "./words";
 
 export function FeedbackList() {
   const [filters, setFilters] = useFilters();
-  const filtered = Object.values(filters).some(Boolean);
+  const filtered = toQuery(filters).size > 0;
 
   return (
     <>
@@ -20,12 +20,7 @@ export function FeedbackList() {
           options={{ "": "All", ...SENTIMENTS }}
           onChange={(sentiment) => setFilters({ sentiment })}
         />
-        <Select
-          label="About"
-          value={filters.category}
-          options={{ "": "Everything", ...CATEGORIES }}
-          onChange={(category) => setFilters({ category })}
-        />
+        <AreaSelect chosen={filters.category} onChange={(category) => setFilters({ category })} />
         <Select
           label="Status"
           value={filters.status}
@@ -48,11 +43,11 @@ export function FeedbackList() {
         />
       </div>
 
-      {filters.aspect && (
+      {filters.aspect.length > 0 && (
         <p className="mt-5">
-          Only about <strong>{filters.aspect}</strong>.{" "}
+          Only about <strong>{filters.aspect.join(", ")}</strong>.{" "}
           <button
-            onClick={() => setFilters({ aspect: "" })}
+            onClick={() => setFilters({ aspect: [] })}
             className="underline underline-offset-4"
           >
             Show all topics
@@ -81,6 +76,26 @@ export function FeedbackList() {
   );
 }
 
+type AreaProps = { chosen: Category[]; onChange: (areas: Category[]) => void };
+
+/** A person chooses one area. Only a link of the assistant can come with several. */
+function AreaSelect({ chosen, onChange }: AreaProps) {
+  const all = { "": "Everything", ...CATEGORIES };
+  const choose = (area: Category | "") => onChange(area ? [area] : []);
+  if (chosen.length > 1) {
+    const names = chosen.map((area) => CATEGORIES[area]).join(", ");
+    return (
+      <Select
+        label="About"
+        value="several"
+        options={{ ...all, several: names }}
+        onChange={(area) => area !== "several" && choose(area)}
+      />
+    );
+  }
+  return <Select label="About" value={chosen[0] ?? ""} options={all} onChange={choose} />;
+}
+
 /** They live in the address. So "back" works, and an owner can save or send a link. */
 function useFilters(): [Filters, (changes: Partial<Filters>) => void] {
   const address = useSearchParams();
@@ -91,19 +106,19 @@ function useFilters(): [Filters, (changes: Partial<Filters>) => void] {
   };
   const filters: Filters = {
     status: allowed("status", STATUSES),
-    category: allowed("category", CATEGORIES),
+    category: address
+      .getAll("category")
+      .filter((area): area is Category => Object.hasOwn(CATEGORIES, area)),
     sentiment: allowed("sentiment", SENTIMENTS),
-    aspect: address.get("aspect") ?? "",
+    aspect: address.getAll("aspect"),
     from_day: address.get("from_day") ?? "",
     to_day: address.get("to_day") ?? "",
   };
   const change = (changes: Partial<Filters>) => {
     // We read the address again, because after two quick choices `filters` can still be old.
     const query = new URLSearchParams(window.location.search);
-    for (const [name, value] of Object.entries(changes)) {
-      if (value) query.set(name, value);
-      else query.delete(name);
-    }
+    for (const name of Object.keys(changes)) query.delete(name);
+    for (const [name, value] of toQuery(changes)) query.append(name, value);
     window.history.replaceState(null, "", `?${query}`); // Next.js notices this too
   };
   return [filters, change];

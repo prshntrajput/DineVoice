@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { ConversationProvider } from "@/features/assistant/Conversation";
 import { logOut } from "@/features/auth/api";
 import { useMe } from "@/features/auth/useMe";
 import { useWaitingCount } from "@/features/review/api";
@@ -19,6 +20,7 @@ import { Button, ProblemNote } from "@/lib/ui";
 const HOME = "/dashboard";
 const PAGES = [
   { href: HOME, name: "Home" },
+  { href: "/dashboard/ask", name: "Ask" },
   { href: "/dashboard/feedback", name: "Feedback" },
   { href: "/dashboard/review", name: "Review" },
   { href: "/dashboard/reports", name: "Reports" },
@@ -43,7 +45,10 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
   });
   return (
     <QueryClientProvider client={client}>
-      <Frame>{children}</Frame>
+      {/* Outside of the pages, so the conversation is still there after a look at the proof. */}
+      <ConversationProvider>
+        <Frame>{children}</Frame>
+      </ConversationProvider>
     </QueryClientProvider>
   );
 }
@@ -84,7 +89,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-5 py-3">
           <p className="text-xl font-bold">{me.data.restaurant}</p>
           {/* On a phone, the pages get a row of their own. */}
-          <nav className="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto">
+          <nav className="order-last flex w-full flex-wrap gap-x-4 text-base sm:order-none sm:w-auto sm:gap-x-6 sm:text-lg">
             {PAGES.map(({ href, name }) => (
               <Link
                 key={href}

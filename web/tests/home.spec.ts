@@ -57,7 +57,7 @@ test("the chart shows each day, and for one category too", async ({ page }) => {
   await expect(page.locator(".recharts-bar").first().locator("path")).toHaveCount(5); // 2 quiet
   await lastColumn(page).hover();
   await expect(page.getByText("21 December")).toBeVisible();
-  await expect(page.getByText("2 of 5 had a complaint")).toBeVisible();
+  await expect(page.getByText("With a complaint: 2 of 5")).toBeVisible();
 
   await page.getByText("Show as a table").click();
   const rows = page.getByRole("row");
@@ -79,7 +79,7 @@ test("small and empty numbers are said honestly", async ({ page }) => {
     praise: [{ name: "tea", now: 1, before: 0 }],
   });
   await expect(page.getByRole("heading", { name: "0 of 1 customer had" })).toBeVisible();
-  await expect(page.getByText("There was no feedback in the 7 days before.")).toHaveCount(2);
+  await expect(page.getByText("In the 7 days before, there was no feedback.")).toHaveCount(2);
   await expect(page.getByText("1 more is not counted, because nobody could read it")).toBeVisible();
   await expect(page.getByText("No complaints in this time.")).toBeVisible();
 });

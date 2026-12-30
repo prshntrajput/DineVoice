@@ -11,25 +11,41 @@ import {
   type BarShapeProps,
   type TooltipContentProps,
 } from "recharts";
-import type { TrendDay } from "./api";
+import type { Sentiment } from "@/features/feedback/api";
 import { showDay } from "./numbers";
 
-type Column = TrendDay & { without: number };
+type Day = { day: string; feedbacks: number; matching: number };
+type Column = Day & { without: number };
+
+const COLORS: Record<Sentiment, { key: string; column: string }> = {
+  negative: { key: "bg-beet", column: "var(--color-beet)" },
+  positive: { key: "bg-leaf", column: "var(--color-leaf)" },
+  neutral: { key: "bg-ink", column: "var(--color-ink)" },
+};
 
 const GAP = 2;
 const ROUND = 4;
 
-/** One column for each day. The red part stands on the ground, so its height is easy to compare. */
-export function DaysChart({ days }: { days: TrendDay[] }) {
+type Props = {
+  days: Day[];
+  /** What the coloured part of each column is, like "With a complaint". */
+  name: string;
+  sentiment: Sentiment | null;
+};
+
+/** One column for each day. The coloured part stands on the ground, so it is easy to compare. */
+export function DaysChart({ days, name, sentiment }: Props) {
+  const colors = COLORS[sentiment ?? "neutral"];
   const columns: Column[] = days.map((day) => ({
     ...day,
-    without: day.feedbacks - day.with_complaint,
+    without: day.feedbacks - day.matching,
   }));
+  const hasOthers = columns.some(({ without }) => without > 0);
   return (
     <figure>
       <figcaption className="flex flex-wrap gap-x-6 gap-y-1">
-        <Key color="bg-beet" text="With a complaint" />
-        <Key color="bg-steel-dark" text="Without" />
+        <Key color={colors.key} text={name} />
+        {hasOthers && <Key color="bg-steel-dark" text="All others" />}
       </figcaption>
       <div className="mt-3 h-64">
         <ResponsiveContainer>
@@ -51,14 +67,14 @@ export function DaysChart({ days }: { days: TrendDay[] }) {
               tick={{ fill: "var(--color-ink)", fontSize: 14 }}
             />
             <Tooltip
-              content={DayNote}
+              content={(note) => <DayNote {...note} name={name} />}
               isAnimationActive={false}
               cursor={{ fill: "var(--color-steel)", opacity: 0.5 }}
             />
             <Bar
-              dataKey="with_complaint"
+              dataKey="matching"
               stackId="day"
-              fill="var(--color-beet)"
+              fill={colors.column}
               shape={Lower}
               isAnimationActive={false}
             />
@@ -72,6 +88,27 @@ export function DaysChart({ days }: { days: TrendDay[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <details className="mt-3">
+        <summary className="cursor-pointer underline underline-offset-4">Show as a table</summary>
+        <table className="mt-3 tabular-nums">
+          <thead>
+            <tr className="border-b-2 border-ink text-left">
+              <th className="py-1 pr-8">Day</th>
+              <th className="py-1 pr-8">Feedback</th>
+              <th className="py-1">{name}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.toReversed().map(({ day, feedbacks, matching }) => (
+              <tr key={day} className="border-b border-steel">
+                <td className="py-1 pr-8">{showDay(day)}</td>
+                <td className="py-1 pr-8">{feedbacks}</td>
+                <td className="py-1">{matching}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </figure>
   );
 }
@@ -91,8 +128,8 @@ function Lower(props: BarShapeProps) {
 }
 
 function Upper(props: BarShapeProps) {
-  const { with_complaint } = props.payload as Column;
-  return <Part {...props} isTop gap={with_complaint ? GAP : 0} />;
+  const { matching } = props.payload as Column;
+  return <Part {...props} isTop gap={matching ? GAP : 0} />;
 }
 
 /** A part of a column. Only the top of the column is round, and white air separates the parts. */
@@ -105,14 +142,14 @@ function Part(props: BarShapeProps & { isTop: boolean; gap: number }) {
   return <path d={path} fill={fill} />;
 }
 
-function DayNote({ active, payload }: TooltipContentProps) {
+function DayNote({ active, payload, name }: TooltipContentProps & { name: string }) {
   if (!active || !payload?.length) return null;
-  const { day, feedbacks, with_complaint } = payload[0].payload as Column;
+  const { day, feedbacks, matching } = payload[0].payload as Column;
   return (
     <div className="rounded-md border-2 border-ink bg-white px-3 py-2">
       <p className="font-semibold">{showDay(day, "long")}</p>
       <p>
-        {feedbacks === 0 ? "No feedback" : `${with_complaint} of ${feedbacks} had a complaint`}
+        {feedbacks === 0 ? "No feedback" : `${name}: ${matching} of ${feedbacks}`}
       </p>
     </div>
   );

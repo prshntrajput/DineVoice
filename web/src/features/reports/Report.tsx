@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Headline } from "@/features/analytics/Headline";
 import { linkToProof, showWeek } from "@/features/analytics/numbers";
 import { PointTag } from "@/features/feedback/PointTag";
+import { Quotes } from "@/features/feedback/Quotes";
 import type { Sentiment } from "@/features/feedback/api";
 import { useTimes } from "@/features/feedback/times";
 import { problemText } from "@/lib/api/problems";
@@ -98,7 +99,7 @@ function Topics({ title, empty, sentiment, topics, report }: TopicsProps) {
             <h3 className="flex flex-wrap items-baseline gap-x-3">
               <PointTag sentiment={sentiment} text={topic.name} />
               <Link
-                href={linkToProof(now, { sentiment, aspect: topic.name })}
+                href={linkToProof(now, { sentiment, aspect: [topic.name] })}
                 className="font-bold underline underline-offset-4"
               >
                 {topic.now} of {now.feedbacks} customers
@@ -110,31 +111,10 @@ function Topics({ title, empty, sentiment, topics, report }: TopicsProps) {
               </p>
             )}
             {topic.sentence && <p className="mt-2 text-xl">{topic.sentence}</p>}
-            <Examples topic={topic} />
+            <Quotes quotes={topic.examples} />
           </li>
         ))}
       </ol>
     </section>
-  );
-}
-
-/** The customers' own words. A click opens the whole feedback with its recording. */
-function Examples({ topic }: { topic: TopicInReport }) {
-  return (
-    <ul className="mt-3 space-y-2 border-l-4 border-haldi pl-4">
-      {topic.examples.map((example) => (
-        <li key={example.feedback_id}>
-          <Link
-            href={`/dashboard/feedback/${example.feedback_id}`}
-            className="block hover:bg-steel/40"
-          >
-            <span className="underline decoration-steel-dark underline-offset-4">
-              “{example.evidence}”
-            </span>
-            <span className="block text-base">{example.observation}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }

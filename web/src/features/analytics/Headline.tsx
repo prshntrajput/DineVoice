@@ -1,12 +1,18 @@
 import Link from "next/link";
 import type { Counts } from "./api";
-import { linkToProof, percent } from "./numbers";
+import { compareShares, linkToProof } from "./numbers";
 
 type Props = { summary: { now: Counts; before: Counts; not_read: number }; days: number };
 
 /** The most important fact as a sentence. Count and share together, so 1 of 2 can't look big. */
 export function Headline({ summary, days }: Props) {
   const { now, before, not_read } = summary;
+  const compare = (what: "with_complaint" | "with_praise") =>
+    compareShares(
+      { part: now[what], whole: now.feedbacks },
+      { part: before[what], whole: before.feedbacks },
+      days,
+    );
   return (
     <section>
       {now.feedbacks === 0 ? (
@@ -22,7 +28,7 @@ export function Headline({ summary, days }: Props) {
             </Link>{" "}
             {now.feedbacks === 1 ? "customer" : "customers"} had a complaint
           </h2>
-          <p className="mt-4 text-xl">{compare(now, before, "with_complaint", days)}</p>
+          <p className="mt-4 text-xl">{compare("with_complaint")}</p>
           <p className="mt-1 text-xl">
             <Link
               href={linkToProof(now, { sentiment: "positive" })}
@@ -30,28 +36,21 @@ export function Headline({ summary, days }: Props) {
             >
               {now.with_praise} of {now.feedbacks}
             </Link>{" "}
-            said something good. {compare(now, before, "with_praise", days)}
+            said something good. {compare("with_praise")}
           </p>
         </>
       )}
-      {not_read > 0 && (
-        <p className="mt-3">
-          {not_read} more {not_read === 1 ? "is" : "are"} not counted, because nobody could read{" "}
-          {not_read === 1 ? "it" : "them"} yet.
-        </p>
-      )}
+      <NotRead count={not_read} />
     </section>
   );
 }
 
-function compare(
-  now: Counts,
-  before: Counts,
-  what: "with_complaint" | "with_praise",
-  days: number,
-): string {
-  const share = `That is ${percent(now[what], now.feedbacks)}.`;
-  if (before.feedbacks === 0) return `${share} There was no feedback in the ${days} days before.`;
-  const old = `${before[what]} of ${before.feedbacks}`;
-  return `${share} In the ${days} days before, it was ${percent(before[what], before.feedbacks)} (${old}).`;
+export function NotRead({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="mt-3">
+      {count} more {count === 1 ? "is" : "are"} not counted, because nobody could read{" "}
+      {count === 1 ? "it" : "them"} yet.
+    </p>
+  );
 }

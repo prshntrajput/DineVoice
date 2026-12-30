@@ -7,7 +7,11 @@ const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   // Both write an AGENTS.md into the project, and we don't want generated files there.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // The assistant can need 50 seconds, and Next.js would give up after 30.
+    proxyTimeout: 60_000,
+  },
   turbopack: {
     rules: {
       "*.css": {

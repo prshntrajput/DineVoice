@@ -8,31 +8,38 @@ export type Category = Point["category"];
 export type Sentiment = Point["sentiment"];
 export type Status = FeedbackDetail["status"];
 
-/** The names are the same as in our API. An empty text means: not chosen. */
+/** The names are the same as in our API. An empty text or list means: not chosen. */
 export type Filters = {
   status: Status | "";
-  category: Category | "";
+  category: Category[];
   sentiment: Sentiment | "";
-  /** An exact topic, like "coffee". The home page links to it. */
-  aspect: string;
+  /** Exact topics, like "coffee". The home page and the assistant link to them. */
+  aspect: string[];
   from_day: string;
   to_day: string;
 };
 
 export const NO_FILTERS: Filters = {
   status: "",
-  category: "",
+  category: [],
   sentiment: "",
-  aspect: "",
+  aspect: [],
   from_day: "",
   to_day: "",
 };
 
-export function getFeedbackPage(filters: Filters, cursor: string | null): Promise<FeedbackPage> {
+/** Only what is chosen. A list repeats its name: "aspect=coffee&aspect=tea". */
+export function toQuery(filters: Partial<Filters>): URLSearchParams {
   const query = new URLSearchParams();
-  for (const [name, value] of Object.entries({ ...filters, cursor })) {
-    if (value) query.set(name, value);
+  for (const [name, value] of Object.entries(filters)) {
+    for (const one of [value].flat()) if (one) query.append(name, one);
   }
+  return query;
+}
+
+export function getFeedbackPage(filters: Filters, cursor: string | null): Promise<FeedbackPage> {
+  const query = toQuery(filters);
+  if (cursor) query.set("cursor", cursor);
   return callApi<FeedbackPage>(`/feedback?${query}`);
 }
 

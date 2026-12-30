@@ -7,6 +7,8 @@ const PROBLEMS: Record<string, string> = {
   wrong_password: "The old password is wrong.",
   rate_limited: "Too many tries. Wait a minute, then try again.",
   limits_unavailable: "This does not work right now. Try again in a few minutes.",
+  assistant_unavailable:
+    "The assistant can't answer right now. Try again in a few minutes. All other pages still work.",
   only_owner: "Only the owner can do this.",
   email_taken: "This email already has an account.",
   already_reviewed: "Someone else has already finished this one.",
