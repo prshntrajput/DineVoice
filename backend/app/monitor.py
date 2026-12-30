@@ -36,6 +36,7 @@ async def main() -> None:
             Heartbeat(settings.redis_url),
             Alarms(webhook.send),
             settings.max_rupees_per_day,
+            expects_backups=bool(settings.s3_backup_bucket),
         )
         logger.info("monitor_started", extra={"has_webhook": webhook.has_address})
         while True:

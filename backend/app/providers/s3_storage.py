@@ -18,9 +18,12 @@ def create_s3_client(settings: Settings) -> Any:  # noqa: ANN401 - boto3 builds 
         endpoint_url=settings.s3_url,
         aws_access_key_id=settings.s3_access_key.get_secret_value(),
         aws_secret_access_key=settings.s3_secret_key.get_secret_value(),
-        region_name="us-east-1",  # needed by the package, ignored by storages with their own URL
+        region_name=settings.s3_region,
         config=Config(
             signature_version="s3v4",  # the older one makes links that some storages refuse
+            # The bucket goes into the path and not in front of the address. So all links start
+            # with S3_URL, and the web app can allow exactly this one address.
+            s3={"addressing_style": "path"},
             connect_timeout=5,
             read_timeout=20,
             retries={"mode": "standard", "total_max_attempts": 3},

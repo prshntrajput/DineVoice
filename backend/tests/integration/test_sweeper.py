@@ -15,7 +15,7 @@ from taskiq import TaskiqState
 from app.core.config import Settings
 from app.core.db import create_engine
 from app.core.errors import TemporaryProviderError
-from app.core.heartbeat import Heartbeat
+from app.core.heartbeat import SWEEP, Heartbeat
 from app.modules.pipeline.sweeper import Sweeper
 from app.tables import Feedback
 from tests.integration.conftest import SWEEPER_URL, RestaurantForTest
@@ -207,7 +207,7 @@ async def test_each_sweep_is_a_sign_of_life(sweeper: Sweeper, redis: Redis) -> N
     state = TaskiqState()
     state.sweeper, state.heartbeat = sweeper, heartbeat
     await sweep(state)
-    assert await heartbeat.is_there()
+    assert await heartbeat.is_there(SWEEP)
     await heartbeat.close()
 
 

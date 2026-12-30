@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     s3_access_key: SecretStr = Field(min_length=1)
     s3_secret_key: SecretStr = Field(min_length=1)
     s3_bucket: str
+    # AWS wants the real one here. For R2 it is "auto", and our local storage takes any.
+    s3_region: str = "us-east-1"
+    # Another bucket, for the daily copies of the database. Without it there are none.
+    s3_backup_bucket: str | None = None
     sarvam_api_key: SecretStr = Field(min_length=1)
     gemini_api_key: SecretStr = Field(min_length=1)
 

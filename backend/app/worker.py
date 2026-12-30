@@ -11,7 +11,7 @@ from taskiq import TaskiqDepends, TaskiqEvents, TaskiqState
 import app.tables  # noqa: F401 - SQLAlchemy must know all tables before the first query
 from app.core.config import get_settings
 from app.core.db import Database, create_engine
-from app.core.heartbeat import Heartbeat
+from app.core.heartbeat import SWEEP, Heartbeat
 from app.core.logs import set_up_logs
 from app.core.queue import (
     MAKE_REPORT,
@@ -71,7 +71,7 @@ async def sweep(state: Annotated[TaskiqState, TaskiqDepends()]) -> None:
     """Every minute. Two sweeps at the same time are fine."""
     await state.sweeper.sweep()
     # It proves that the scheduler, Redis, the worker and Postgres all work.
-    await state.heartbeat.beat()
+    await state.heartbeat.beat(SWEEP)
 
 
 @broker.task(MAKE_REPORT)

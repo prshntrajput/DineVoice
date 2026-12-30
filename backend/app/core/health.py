@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.db import Database
-from app.core.heartbeat import Heartbeat
+from app.core.heartbeat import SWEEP, Heartbeat
 
 MAX_WAIT_SECONDS = 2
 
@@ -31,4 +31,4 @@ async def database_answers(database: Database) -> bool:
 
 
 async def redis_answers(heartbeat: Heartbeat) -> bool:
-    return await answers(heartbeat.is_there())
+    return await answers(heartbeat.is_there(SWEEP))

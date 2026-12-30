@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
 from app.core.db import create_engine
-from app.core.heartbeat import Heartbeat
+from app.core.heartbeat import BACKUP, SWEEP, Heartbeat
 from app.main import app
 from app.modules.monitoring.alarms import Alarms
 from app.modules.monitoring.checks import Problem
@@ -48,6 +48,16 @@ class Tower:
             engine, self.heartbeat, self.seen, Decimal(200), clock=lambda: self.minutes * 60
         )
 
+    def watch_backups(self, engine: AsyncEngine) -> None:
+        self.monitor = Monitor(
+            engine,
+            self.heartbeat,
+            self.seen,
+            Decimal(200),
+            expects_backups=True,
+            clock=lambda: self.minutes * 60,
+        )
+
     async def look(self) -> dict[str, str]:
         await self.monitor.look()
         return {problem.name: problem.text for problem in self.seen.problems}
@@ -63,7 +73,7 @@ async def monitor_engine(owner: AsyncEngine) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 async def tower(monitor_engine: AsyncEngine, redis: Redis) -> AsyncIterator[Tower]:
     tower = Tower(monitor_engine, redis, str(Settings().redis_url))
-    await tower.heartbeat.beat()
+    await tower.heartbeat.beat(SWEEP)
     yield tower
     await tower.heartbeat.close()
 
@@ -223,9 +233,20 @@ async def test_the_worker_was_stopped(tower: Tower) -> None:
     assert await tower.look() == {}  # everything has just started
     tower.minutes = 5
     assert set(await tower.look()) == {"worker_stopped"}
-    await tower.heartbeat.beat()
+    await tower.heartbeat.beat(SWEEP)
     assert await tower.look() == {}
     assert 0 < await tower.redis.ttl("heartbeat:sweep") <= 300
+
+
+async def test_no_new_copy_of_the_database(monitor_engine: AsyncEngine, tower: Tower) -> None:
+    tower.minutes = 24 * 60
+    assert await tower.look() == {}  # at home nobody makes copies, and that is fine
+    tower.watch_backups(monitor_engine)
+    assert await tower.look() == {}  # it has just started
+    tower.minutes += 180
+    assert set(await tower.look()) == {"no_backup"}
+    await tower.heartbeat.beat(BACKUP)
+    assert await tower.look() == {}
 
 
 async def test_redis_or_postgres_is_down(
