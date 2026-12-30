@@ -1,0 +1,201 @@
+# The real thing: everything on one server, and only Caddy can be reached from outside.
+#
+#   cp infra/.env.example infra/.env      # once, then fill it in
+#   infra/deploy.sh <version>
+#
+# To try it on your own computer first, see infra/docker-compose.trial.yml.
+name: dinevoice-prod
+
+# ---------- what several services share ----------
+
+x-careful: &careful
+  restart: unless-stopped
+  init: true
+  # A break-in finds a system that can't be changed, and no special rights.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" } # old lines are deleted, or the disk gets full
+
+x-backend: &backend
+  <<: *careful
+  image: ${IMAGE_PREFIX:-dinevoice}-backend:${TAG:-local}
+  build: ../backend
+  tmpfs: [/tmp]
+
+x-settings: &settings
+  APP_ENV: production
+  # app_user can never skip Row Level Security, which keeps restaurants apart.
+  DATABASE_URL: postgresql+asyncpg://app_user:${APP_USER_PASSWORD:?}@postgres:5432/dinevoice
+  REDIS_URL: redis://redis:6379/0
+  WEB_ORIGIN: https://${SITE_ADDRESS:?}
+  S3_URL: ${S3_URL:?}
+  S3_REGION: ${S3_REGION:?}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  S3_BUCKET: ${S3_BUCKET:?}
+  S3_BACKUP_BUCKET: ${S3_BACKUP_BUCKET:?}
+  SARVAM_API_KEY: ${SARVAM_API_KEY:?}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:?}
+  LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-2}
+  LLM_CALLS_PER_MINUTE: ${LLM_CALLS_PER_MINUTE:-12}
+  EMBEDDING_TEXTS_PER_MINUTE: ${EMBEDDING_TEXTS_PER_MINUTE:-80}
+  SARVAM_CALLS_PER_MINUTE: ${SARVAM_CALLS_PER_MINUTE:-120}
+  MAX_RUPEES_PER_DAY: ${MAX_RUPEES_PER_DAY:-200}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  LANGFUSE_URL: ${LANGFUSE_URL:-https://cloud.langfuse.com}
+
+# These two can see more than one restaurant, so only the services that need them get them.
+x-sweeper: &sweeper
+  SWEEPER_DATABASE_URL: postgresql+asyncpg://app_sweeper:${APP_SWEEPER_PASSWORD:?}@postgres:5432/dinevoice
+x-owner: &owner
+  MIGRATION_DATABASE_URL: postgresql+asyncpg://dinevoice_owner:${POSTGRES_PASSWORD:?}@postgres:5432/dinevoice
+
+# ---------- the services ----------
+
+services:
+  caddy:
+    <<: *careful
+    image: caddy:2.11-alpine
+    cap_add: [NET_BIND_SERVICE] # ports below 1024
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports:
+      - "80:80" # only sends people on to HTTPS
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the certificates
+      - caddy_config:/config
+    networks: [front]
+    depends_on: [api, web]
+
+  web:
+    <<: *careful
+    image: ${IMAGE_PREFIX:-dinevoice}-web:${TAG:-local}
+    build: ../web
+    environment:
+      # The browser may play recordings from here, and from nowhere else.
+      AUDIO_ORIGIN: ${S3_URL:?}
+    networks: [front]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((a) => process.exit(a.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+
+  api:
+    <<: *backend
+    environment:
+      <<: *settings
+      # Only Caddy can reach this port, so its word about the visitor's address is good.
+      FORWARDED_ALLOW_IPS: "*"
+    networks: [front, data]
+    depends_on: &after_the_database
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+
+  worker:
+    <<: *backend
+    command: taskiq worker app.worker:broker --workers 1 --max-async-tasks ${JOBS_AT_ONCE:-20} --no-configure-logging --wait-tasks-timeout 30
+    # Jobs that run may finish. A job that is stopped in the middle is done again by the sweeper.
+    stop_grace_period: 45s
+    environment:
+      <<: [*settings, *sweeper]
+    networks: [data, outgoing]
+    depends_on: *after_the_database
+
+  scheduler: # exactly one
+    <<: *backend
+    command: taskiq scheduler app.scheduler:scheduler --no-configure-logging
+    environment:
+      <<: *settings
+    networks: [data]
+    depends_on: *after_the_database
+
+  monitor:
+    <<: *backend
+    command: python -m app.monitor
+    environment:
+      <<: [*settings, *sweeper]
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    networks: [data, outgoing]
+    depends_on: *after_the_database
+
+  backup:
+    <<: *backend
+    command: python -m app.backup every-day
+    environment:
+      <<: [*settings, *owner]
+    networks: [data, outgoing]
+    depends_on: *after_the_database
+
+  # Brings the tables up to date, then stops. The others wait for it.
+  migrate:
+    <<: *backend
+    command: python -m app.migrate
+    restart: "no"
+    environment:
+      <<: [*settings, *owner]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    logging: *logging
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: dinevoice
+      POSTGRES_USER: dinevoice_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
+      APP_SWEEPER_PASSWORD: ${APP_SWEEPER_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dinevoice_owner", "-d", "dinevoice"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # No volume on purpose: it can be lost without losing a feedback.
+  redis:
+    <<: *careful
+    image: redis:8.12-trixie
+    user: redis
+    command: redis-server --save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction
+    tmpfs: [/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  front:
+    # Without it, all visitors with an IPv6 address would look like one, and share one limit.
+    enable_ipv6: true
+  outgoing:
+  # Postgres and Redis have no way to the internet, and the internet has no way to them.
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

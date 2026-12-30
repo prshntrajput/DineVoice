@@ -1,0 +1,33 @@
+# Tries the production setup on your own computer, with a storage of its own.
+#
+#   infra/trial.sh up        then open https://localhost:8443
+#   infra/trial.sh down      stops it and deletes its data
+#
+# The browser warns about the certificate, because nobody but this computer knows it.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:8443:443"
+
+  api: &with_storage
+    networks: [front, data, outgoing]
+    environment:
+      WEB_ORIGIN: https://localhost:8443
+  worker: *with_storage
+  backup: *with_storage
+
+  # Browsers open every address that ends in ".localhost" on your own computer, and inside of
+  # Docker the same name leads to this container. So one address works for both.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["mini", "-dir=/data", "-s3.port=8334"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      S3_BUCKET: ${S3_BUCKET:?},${S3_BACKUP_BUCKET:?}
+    ports:
+      - "127.0.0.1:8334:8334"
+    tmpfs: [/data]
+    networks:
+      outgoing:
+        aliases: [s3.localhost]

@@ -1,0 +1,8 @@
+# Only what is named here goes into the image. So a new secret file can never slip in.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations
+!app
+**/__pycache__

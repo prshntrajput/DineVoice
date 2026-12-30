@@ -10,6 +10,8 @@ services:
       # Owner of the tables, used only for migrations. The app logs in as app_user.
       POSTGRES_USER: dinevoice_owner
       POSTGRES_PASSWORD: dev
+      APP_USER_PASSWORD: dev
+      APP_SWEEPER_PASSWORD: dev
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

@@ -47,3 +47,6 @@ node_modules/
 
 # Vectors that the search eval made before
 backend/evals/saved/
+
+# which version runs on this server
+/infra/.running-version

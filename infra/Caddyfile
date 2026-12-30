@@ -1,0 +1,51 @@
+# Caddy is the only door to the outside. It gets the HTTPS certificate by itself and renews it.
+{
+	servers {
+		timeouts {
+			# Two minutes are enough for a recording over a bad connection. Without a limit,
+			# somebody could keep thousands of connections open with one byte per minute.
+			read_header 10s
+			read_body 2m
+			idle 2m
+		}
+	}
+}
+
+# When a new version starts, visitors wait a few seconds and see no error. Only a request that did
+# not reach the program is tried again, so nothing can happen twice.
+(patient) {
+	lb_try_duration 20s
+	lb_try_interval 250ms
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		# From now on, the browser never tries this address without HTTPS.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+		-Via
+	}
+
+	# The API allows 5 MB for the audio itself. This stops bigger ones one step earlier.
+	request_body {
+		max_size 6MB
+	}
+
+	# Web and API on one address. So the cookies work, and there is no CORS.
+	handle /api/* {
+		# Caddy writes the real address of the visitor into X-Forwarded-For, and throws away
+		# what the visitor wrote there.
+		reverse_proxy api:8000 {
+			import patient
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			import patient
+		}
+	}
+}

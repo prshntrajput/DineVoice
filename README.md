@@ -308,7 +308,38 @@ Only owners can add or remove tablets and managers. The API checks the role, and
 
 ## Tech
 
-Next.js, React, TypeScript, Tailwind CSS, Recharts, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL with pgvector, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg and Docker Compose. Tested with pytest, Playwright, mypy (strict) and ruff.
+Next.js, React, TypeScript, Tailwind CSS, Recharts, Python 3.13, FastAPI, Pydantic, LangChain, LangGraph, Gemini, Sarvam AI, Langfuse, PostgreSQL with pgvector, S3, SQLAlchemy, Alembic, Redis, Taskiq, FFmpeg, Docker Compose, Caddy and GitHub Actions. Tested with pytest, Playwright, mypy (strict) and ruff.
+
+## Running it on a server
+
+One server with 2 GB of memory is enough. Only Caddy can be reached from outside, and it takes care of HTTPS. The images are built by GitHub Actions, and only after all checks passed.
+
+Try the same setup on your own computer first. It takes the two API keys from `backend/.env` and brings its own storage:
+
+```bash
+infra/trial.sh up       # then open https://localhost:8443
+infra/smoke.sh          # checks the door, the rights, and a backup with its way back
+infra/trial.sh down     # stops it and deletes its data
+```
+
+On the server you need Docker, this repository, a domain that points to the server, and two private S3 buckets: one for audio, one for backups. The key for them needs no other rights. Give the audio bucket a rule that deletes everything after 31 days, as a second safety net.
+
+```bash
+cp infra/.env.example infra/.env      # then fill it in
+infra/deploy.sh VERSION               # the number of a commit with green checks
+
+# the first owner
+export TAG=VERSION
+docker compose --env-file infra/.env -f infra/docker-compose.prod.yml \
+  run --rm migrate python -m app.modules.auth.cli "Test Cafe" owner@example.com
+```
+
+- **A new version:** `infra/deploy.sh` first copies the database, then changes the tables while the old version still runs, and then starts the new one. If it does not start, the old one comes back by itself. I tried it with a broken version: nobody who opened the site in that time saw an error, the slowest answer took 13 seconds.
+- **Going back:** the same command with the older number. A new version may only add to the tables, so the older one still understands them.
+- **Backup:** one copy each day goes to the second bucket and is kept for 14 days. The monitor sends a message if there is no new one. `infra/restore.sh` puts a copy into a new database next to the real one, and every push to GitHub tries that once.
+- **The programs have few rights:** they are not root, can't change their own files, and Postgres and Redis have no way to the internet. The API doesn't know the password of the owner of the tables.
+- **The browser runs only our own scripts.** Each page has a new secret number, and a script without it is blocked.
+- **From outside,** let a free uptime service ask `/api/v1/health/ready`. The monitor lives on the same server, so it can't tell you that the whole server is down.
 
 ## Run it
 
@@ -392,7 +423,7 @@ uv run python -m evals.run_assistant         # the answers of the assistant
 Run the checks. The tests use fake Sarvam and Gemini servers, so they are free. The database and upload tests need Docker running, and use their own database and bucket:
 
 ```bash
-uv run ruff check . && uv run mypy app && uv run pytest
+uv run ruff check . && uv run mypy app evals tests loadtest && uv run pytest
 ```
 
 Send 200 recordings in one minute and let the worker crash in the middle. Sarvam and Google are fake here, everything else is real:
