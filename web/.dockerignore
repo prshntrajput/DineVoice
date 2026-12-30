@@ -1,0 +1,7 @@
+# Only what is named here goes into the image.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!src
